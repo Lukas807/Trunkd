@@ -21,10 +21,6 @@ namespace Trunkd
 
         void Awake() => fullPositions = System.Array.ConvertAll(moved, part => part.localPosition);
 
-        /// <summary>Nächster Punkt auf dem Boden, der mindestens <paramref name="margin"/> Meter von der Bande entfernt ist.</summary>
-        public Vector3 ClampInside(Vector3 position, float margin) =>
-            Vector3.ClampMagnitude(new Vector3(position.x, 0f, position.z), fullRadius * Size - margin);
-
         /// <summary>Liegt der Punkt hinter der Bande oder unter dem Boden?</summary>
         public bool IsOutside(Vector3 position) =>
             position.y < -1f || new Vector2(position.x, position.z).magnitude > fullRadius * Size + 1f;

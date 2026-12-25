@@ -1,17 +1,27 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements">
     <ui:Style src="MatchHud.uss" />
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement name="flash" class="flash" picking-mode="Ignore" />
         <ui:VisualElement class="top" picking-mode="Ignore">
-            <ui:VisualElement class="chip chip--one">
-                <ui:Label name="name-one" text="SPIELER 1" class="chip__name" />
+            <ui:VisualElement class="chip">
+                <ui:VisualElement class="portrait portrait--one" />
+                <ui:VisualElement>
+                    <ui:Label name="name-one" text="Boller" class="chip__name" />
+                    <ui:Label name="note-one" text="Spieler 1" class="chip__note" />
+                </ui:VisualElement>
                 <ui:VisualElement name="pips-one" class="pips" />
             </ui:VisualElement>
             <ui:Label name="timer" text="60" class="timer" />
-            <ui:VisualElement class="chip chip--two">
+            <ui:VisualElement class="chip">
+                <ui:VisualElement class="portrait portrait--two" />
+                <ui:VisualElement>
+                    <ui:Label name="name-two" text="Frieda" class="chip__name" />
+                    <ui:Label name="note-two" text="Spieler 2" class="chip__note" />
+                </ui:VisualElement>
                 <ui:VisualElement name="pips-two" class="pips" />
-                <ui:Label name="name-two" text="SPIELER 2" class="chip__name" />
             </ui:VisualElement>
         </ui:VisualElement>
+        <ui:Label name="callout" class="callout callout--gone" picking-mode="Ignore" />
         <ui:VisualElement class="center" picking-mode="Ignore">
             <ui:Label name="banner" class="banner" picking-mode="Ignore" />
             <ui:Label name="subline" class="subline" picking-mode="Ignore" />
@@ -20,16 +30,22 @@
         <ui:VisualElement name="intro" class="intro hidden" picking-mode="Ignore">
             <ui:Label name="goal" class="goal" />
             <ui:VisualElement class="controls">
-                <ui:VisualElement name="card-one" class="card chip--one">
-                    <ui:Label text="SPIELER 1" class="card__name" />
-                    <ui:Label text="W A S D" class="card__keys" />
+                <ui:VisualElement name="card-one" class="card">
+                    <ui:VisualElement class="portrait portrait--big portrait--one" />
+                    <ui:VisualElement>
+                        <ui:Label text="Boller" class="card__name" />
+                        <ui:Label text="W A S D" class="card__keys" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
-                <ui:VisualElement name="card-two" class="card chip--two">
-                    <ui:Label text="SPIELER 2" class="card__name" />
-                    <ui:Label text="Pfeiltasten" class="card__keys" />
+                <ui:VisualElement name="card-two" class="card">
+                    <ui:VisualElement class="portrait portrait--big portrait--two" />
+                    <ui:VisualElement>
+                        <ui:Label text="Frieda" class="card__name" />
+                        <ui:Label text="Pfeiltasten" class="card__keys" />
+                    </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:Label text="Gamepad: Trigger oder A / B = Gas und zurück, linker Stick = lenken" class="hint" />
+            <ui:Label text="Heck und Nase zählen nicht. Nur streifen auch nicht." class="hint" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

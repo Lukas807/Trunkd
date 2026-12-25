@@ -1,4 +1,4 @@
-// Baut Materialien, Auto-Prefab und Spielszene aus den Modellen in Models/ (Tools/make_models.py).
+// Baut Materialien, Auto-Prefab und Spielszene aus den Modellen in Models/ (Tools/make_models.py) und Bildern in Textures/ (Tools/make_textures.py).
 // Szene:  unity command script run --file Tools/BuildScene.cs --entry BuildScene.All
 // Windows-Version nach Builds/Windows:  ... --entry BuildScene.WindowsBuild --timeout 600
 // ACHTUNG: überschreibt Szene, Auto-Prefab und Materialien. Alles in Settings/ (Fahrwerte, Regeln, Bildlook) bleibt unangetastet.
@@ -20,6 +20,7 @@ public static class BuildScene
     const int CarLayer = 7;
     const float ArenaRadius = 16f;
     const int BarrierSegments = 32;
+    const int BlockCount = 64;
     const string BuildPath = "Builds/Windows/Trunkd.exe";
 
     static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
@@ -32,11 +33,10 @@ public static class BuildScene
 
         ApplyProjectSettings();
         BuildMaterials();
-        foreach (string model in new[] { "Car", "CarHull", "Arena", "Stadium" }) SetUpModel(model);
-        // Die Nase zeigt nach +z, Fans von Spieler 1 sitzen bei -x. Stimmt das nicht, sind die Achsen vertauscht.
-        CheckExtent("Arena", "Barrier", new Vector3(-1.7f, 0f, 16f), new Vector3(1.7f, 1.1f, 17.1f));
-        CheckExtent("Car", "Car_Body", new Vector3(-1.07f, -0.17f, -1.85f), new Vector3(1.07f, 2.53f, 1.63f));
-        CheckExtent("Stadium", "Crowd_One_0", new Vector3(-24.9f, 0.9f, -24.5f), new Vector3(0.3f, 4.7f, 24.5f));
+        foreach (string model in new[] { "Car", "CarHull", "Arena", "Effects" }) SetUpModel(model);
+        // Die Nase zeigt nach +z. Stimmt das nicht, sind die Achsen vertauscht.
+        CheckExtent("Car", "Head_Bull", new Vector3(-0.7f, 0f, -0.45f), new Vector3(0.7f, 1.2f, 0.65f), 0.15f);
+        CheckExtent("Arena", "Block", new Vector3(-0.8f, 0f, -0.8f), new Vector3(0.8f, 1.6f, 0.8f), 0.15f);
         GameObject carPrefab = BuildCarPrefab(LoadOrCreate<CarTuning>("CarTuning"));
         BuildGameScene(carPrefab);
         AssetDatabase.SaveAssets();
@@ -101,32 +101,47 @@ public static class BuildScene
     static void BuildMaterials()
     {
         Materials.Clear();
-        Mat("PlayerOne", Palette.PlayerOne, 0.82f, 0.15f);
-        Mat("PlayerTwo", Palette.PlayerTwo, 0.82f, 0.15f);
-        Mat("Target", Palette.Target, 0.6f);
-        Mat("TrunkInside", Palette.TrunkInside, 0f);
-        Mat("Chrome", Palette.Chrome, 0.88f, 0.9f);
-        Mat("Tyre", Palette.Tyre, 0.35f);
-        Mat("Glass", Palette.Glass, 0.9f);
-        Mat("Edge", Palette.Edge, 0.4f);
-        Mat("Bumper", Palette.Bumper, 0.6f);
-        Mat("Floor", Palette.Floor, 0.72f, 0.35f);
-        Mat("FloorB", Palette.FloorB, 0.66f, 0.35f);
-        Mat("FloorGap", Palette.FloorGap, 0.2f);
-        Mat("FloorRing", Palette.FloorRing, 0.6f);
-        Mat("Ground", Palette.Ground, 0.1f);
-        Mat("StandA", Palette.StandA, 0f);
-        Mat("StandB", Palette.StandB, 0f);
-        Mat("SignBack", Palette.SignBack, 0.3f);
-        Mat("FanOne", Palette.FanOne, 0f);
-        Mat("FanTwo", Palette.FanTwo, 0f);
-        Mat("SkinA", Palette.SkinA, 0f);
-        Mat("SkinB", Palette.SkinB, 0f);
-        Mat("SkinC", Palette.SkinC, 0f);
-        Mat("Light", Palette.Light, 0.5f, 0f, 0.7f);
-        Mat("Neon", Palette.Neon, 0.3f, 0f, 1.5f);
-        Mat("BulbOn", Palette.BulbOn, 0.3f, 0f, 2.6f);
-        Mat("BulbOff", Palette.BulbOff, 0.5f);
+        Mat("PlayerOne", Palette.PlayerOne, 0.86f);
+        Mat("PlayerTwo", Palette.PlayerTwo, 0.86f);
+        Mat("Dark", Palette.Dark, 0.5f);
+        Mat("Cream", Palette.Cream, 0.55f);
+        Mat("Light", Palette.Light, 0.8f, 0f, 0.55f);
+        Mat("Chrome", Palette.Chrome, 0.9f, 1f);
+        Mat("Gold", Palette.Gold, 0.84f, 1f);
+        Mat("Rubber", Palette.Rubber, 0.58f);
+        Mat("Fur", Palette.BullDark, 0.55f);
+        Mat("Paw", Palette.BullDark, 0.55f);
+        Mat("Bull", Palette.Bull, 0.78f);
+        Mat("BullDark", Palette.BullDark, 0.75f);
+        Mat("Snout", Palette.Snout, 0.7f);
+        Mat("Horn", Palette.Horn, 0.6f);
+        Mat("Penguin", Palette.Penguin, 0.84f);
+        Mat("EyeWhite", Palette.EyeWhite, 0.8f);
+        Mat("Beak", Palette.Beak, 0.7f);
+        Mat("Hat", Palette.Hat, 0.12f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 1.2f);
+        Mat("Wool", Palette.Wool, 0.08f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 1.6f);
+
+        foreach ((string name, Color color) in new[] { ("RugTeal", Palette.RugTeal), ("RugOrange", Palette.RugOrange), ("RugCream", Palette.RugCream) })
+            Mat(name, color, 0.1f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.22f);
+        Mat("Planks", Color.white, 0.52f, texture: "Planks", repeat: 1f / 21f);
+        Mat("Wood", Palette.Wood, 0.42f, texture: "Grain", repeat: 0.5f);
+        Mat("ToyRed", Palette.ToyRed, 0.6f);
+        Mat("ToyBlue", Palette.ToyBlue, 0.6f);
+        Mat("ToyGreen", Palette.ToyGreen, 0.6f);
+        Mat("ToyYellow", Palette.ToyYellow, 0.6f);
+        Mat("ToyPurple", Palette.ToyPurple, 0.6f);
+        Mat("Paper", Palette.Paper, 0.1f);
+        Mat("MarbleBlue", Palette.MarbleBlue, 0.96f, 0.25f);
+        Mat("MarbleGreen", Palette.MarbleGreen, 0.96f, 0.25f);
+        Mat("MarblePink", Palette.MarblePink, 0.96f, 0.25f);
+        Mat("Sofa", Palette.Sofa, 0.15f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.12f);
+        Mat("SofaLight", Palette.SofaLight, 0.15f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.12f);
+        Mat("Wall", Palette.Wall, 0.1f);
+
+        Mat("Star", Palette.Star, 0.6f, 0f, 0.35f);
+        Mat("BurstOuter", Palette.BurstOuter, 0f, 0f, 1.0f);
+        Mat("BurstInner", Palette.BurstInner, 0f, 0f, 1.25f);
+        Mat("Smoke", Palette.EyeWhite, 0.2f, 0f, 0.28f);
     }
 
     // ---------- Modelle ----------
@@ -149,11 +164,11 @@ public static class BuildScene
         importer.SaveAndReimport();
     }
 
-    static void CheckExtent(string file, string part, Vector3 min, Vector3 max)
+    static void CheckExtent(string file, string part, Vector3 min, Vector3 max, float tolerance)
     {
         Transform source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(file)).transform.Find(part);
         Bounds bounds = source.GetComponent<MeshFilter>().sharedMesh.bounds;
-        if ((bounds.min - min).magnitude > 3f || (bounds.max - max).magnitude > 3f)
+        if ((bounds.min - min).magnitude > tolerance || (bounds.max - max).magnitude > tolerance)
             throw new System.InvalidOperationException($"{part} liegt falsch: {bounds.min} bis {bounds.max}, erwartet {min} bis {max}");
     }
 
@@ -173,14 +188,19 @@ public static class BuildScene
     static Mesh ModelMesh(string file, string part) =>
         AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(file)).transform.Find(part).GetComponent<MeshFilter>().sharedMesh;
 
-    static void Repaint(GameObject root, string from, string to)
+    static void Repaint(GameObject root, params (string from, string to)[] swaps)
     {
         foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>())
-            renderer.sharedMaterials = System.Array.ConvertAll(renderer.sharedMaterials,
-                m => m == Materials[from] ? Materials[to] : m);
+            renderer.sharedMaterials = System.Array.ConvertAll(renderer.sharedMaterials, m =>
+            {
+                foreach ((string from, string to) in swaps)
+                    if (m == Materials[from]) return Materials[to];
+                return m;
+            });
     }
 
-    static void Mat(string name, Color color, float smoothness, float metallic = 0f, float glow = 0f)
+    /// repeat: so oft wiederholt sich das Bild je Meter.
+    static void Mat(string name, Color color, float smoothness, float metallic = 0f, float glow = 0f, string texture = null, string bumps = null, float repeat = 1f)
     {
         string path = $"{Root}/Materials/{name}.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -192,14 +212,36 @@ public static class BuildScene
         material.SetColor("_BaseColor", color);
         material.SetFloat("_Smoothness", smoothness);
         material.SetFloat("_Metallic", metallic);
+        if (texture != null) material.SetTexture("_BaseMap", Picture(texture));
+        if (bumps != null)
+        {
+            material.SetTexture("_BumpMap", Picture(bumps));
+            material.EnableKeyword("_NORMALMAP");
+        }
+        material.SetTextureScale("_BaseMap", Vector2.one * repeat);
         if (glow > 0f)
         {
+            // Dieses Kennzeichen schaltet das Leuchten ein. Nur das Schlüsselwort zu setzen reicht nicht, URP nimmt es wieder weg.
             material.EnableKeyword("_EMISSION");
-            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeIndirectEmission;
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
             material.SetColor("_EmissionColor", color.linear * glow);
         }
         EditorUtility.SetDirty(material);
         Materials[name] = material;
+    }
+
+    static Texture2D Picture(string name)
+    {
+        string path = $"{Root}/Textures/{name}.png";
+        var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+        TextureImporterType type = name.EndsWith("Normal") ? TextureImporterType.NormalMap : TextureImporterType.Default;
+        if (importer.textureType != type || importer.anisoLevel != 8)
+        {
+            importer.textureType = type;
+            importer.anisoLevel = 8;
+            importer.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
     }
 
     // ---------- Auto ----------
@@ -220,17 +262,15 @@ public static class BuildScene
         rubber.sharedMesh = AssetDatabase.LoadAssetAtPath<Mesh>(ModelPath("CarHull"));
         rubber.convex = true;
         rubber.sharedMaterial = slippery;
-        Box(car, slippery, new Vector3(0f, 0.85f, 0.25f), new Vector3(1.4f, 0.35f, 1.7f));
-        Box(car, slippery, new Vector3(0f, 1.35f, -0.25f), new Vector3(0.6f, 0.7f, 0.6f));
-        // Der Kofferraum ist zum Rammen massiv, sonst greifen seine dünnen Wände am Gegner vorbei.
-        Box(car, slippery, new Vector3(0f, 0.85f, -1.25f), new Vector3(2.0f, 0.9f, 1.1f));
+        Box(car, slippery, new Vector3(0f, 0.85f, -0.1f), new Vector3(1.4f, 0.5f, 1.9f));
+        Box(car, slippery, new Vector3(0f, 1.5f, -0.2f), new Vector3(0.6f, 0.9f, 0.6f));
 
         var controller = car.AddComponent<CarController>();
         Transform mounts = Child(car.transform, "WheelMounts", Vector3.zero);
         var positions = new[]
         {
-            new Vector3(-0.72f, 0.5f, 1.0f), new Vector3(0.72f, 0.5f, 1.0f),
-            new Vector3(-0.8f, 0.5f, -1.0f), new Vector3(0.8f, 0.5f, -1.0f)
+            new Vector3(-0.75f, 0.5f, 1.0f), new Vector3(0.75f, 0.5f, 1.0f),
+            new Vector3(-0.75f, 0.5f, -1.0f), new Vector3(0.75f, 0.5f, -1.0f)
         };
         var mountList = new Object[4];
         for (int i = 0; i < 4; i++) mountList[i] = Child(mounts, "Mount" + i, positions[i]);
@@ -239,47 +279,57 @@ public static class BuildScene
         SetInt(controller, "groundMask", 1 << GroundLayer);
 
         Transform visual = Child(car.transform, "Visual", Vector3.zero);
-        Transform bodyRoot = Child(visual, "Body", new Vector3(0f, 0.3f, 0f));
-        BuildBody(bodyRoot);
-        var wheels = new Object[4];
-        for (int i = 0; i < 4; i++)
-        {
-            wheels[i] = Child(visual, "Wheel" + i, new Vector3(positions[i].x * 0.8f, 0.17f, positions[i].z));
-            Model("Car", "Car_Wheel", (Transform)wheels[i], Vector3.zero);
-        }
-        var carVisual = visual.gameObject.AddComponent<CarVisual>();
+        Transform bodyRoot = Child(visual, "Body", Vector3.zero);
+        Model("Car", "Scooter_Body", bodyRoot, Vector3.zero);
+        GameObject ring = Model("Car", "Scooter_Ring", visual, Vector3.zero);
+        GameObject key = Model("Car", "Scooter_Key", bodyRoot, new Vector3(0f, 0.95f, -1.2f));
+        GameObject neck = Model("Car", "Spring", bodyRoot, new Vector3(0f, 1.3f, -0.24f));
+        Transform head = Child(bodyRoot, "Head", new Vector3(0f, 1.6f, -0.24f));
+        var lids = new Object[2];
+        for (int i = 0; i < 2; i++) lids[i] = Model("Car", "Scooter_Lid", bodyRoot, new Vector3(i == 0 ? -0.475f : 0.475f, 0.79f, 1.05f)).transform;
+        var carVisual = car.AddComponent<CarVisual>();
         Set(carVisual, "car", controller);
         Set(carVisual, "bodyRoot", bodyRoot);
-        Set(carVisual, "frontWheels", wheels[0], wheels[1]);
-        Set(carVisual, "rearWheels", wheels[2], wheels[3]);
+        Set(carVisual, "ring", ring.transform);
+        Set(carVisual, "neck", neck.transform);
+        Set(carVisual, "head", head);
+        Set(carVisual, "key", key.transform);
+        Set(carVisual, "lids", lids);
 
-        ParticleSystem sparks = BuildSparks();
-        sparks.transform.SetParent(bodyRoot, false);
-        sparks.transform.localPosition = new Vector3(0f, 2.55f, -0.63f);
-        var poleSparks = car.AddComponent<PoleSparks>();
-        Set(poleSparks, "car", controller);
-        Set(poleSparks, "sparks", sparks);
+        var skid = car.AddComponent<SkidEffects>();
+        ParticleSystem smoke = BuildSmoke("Skid Smoke", 0.4f, 0.95f), exhaust = BuildSmoke("Exhaust", 0.22f, 0.45f);
+        smoke.transform.SetParent(visual, false);
+        exhaust.transform.SetParent(visual, false);
+        exhaust.transform.localPosition = new Vector3(0f, 0.68f, -1.75f);
+        Set(skid, "car", controller);
+        Set(skid, "smoke", smoke);
+        Set(skid, "exhaust", exhaust);
+        Set(skid, "contacts", Child(car.transform, "Contact L", new Vector3(-0.8f, 0f, -0.95f)), Child(car.transform, "Contact R", new Vector3(0.8f, 0f, -0.95f)));
+
+        var carSounds = car.AddComponent<CarSounds>();
+        Set(carSounds, "car", controller);
+        Set(carSounds, "skid", skid);
+        Set(carSounds, "motor", LoopSource(car, "Motor"));
+        Set(carSounds, "tyres", LoopSource(car, "Skid"));
 
         Set(car.AddComponent<CarShield>(), "visual", visual.gameObject);
         car.AddComponent<TargetZone>();
-        var pose = car.AddComponent<CarPose>();
-        Set(pose, "visual", visual);
-        Set(pose, "lid", bodyRoot.Find("Trunk/Lid"));
-        Set(pose, "trunkSpot", Child(car.transform, "TrunkSpot", new Vector3(0f, 0.45f, -1.25f)));
+        Set(car.AddComponent<CarPose>(), "visual", visual);
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(car, PrefabPath);
         Object.DestroyImmediate(car);
         return prefab;
     }
 
-    static void BuildBody(Transform body)
+    static AudioSource LoopSource(GameObject owner, string clip)
     {
-        Model("Car", "Car_Body", body, Vector3.zero);
-        Transform trunk = Child(body, "Trunk", new Vector3(0f, 0f, -0.75f));
-        Model("Car", "Car_Trunk", trunk, Vector3.zero);
-        Transform lid = Child(trunk, "Lid", new Vector3(0f, 1f, 0f));
-        lid.localRotation = Quaternion.Euler(68f, 0f, 0f);
-        Model("Car", "Car_Lid", lid, Vector3.zero);
+        var source = owner.AddComponent<AudioSource>();
+        source.clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{clip}.wav");
+        source.loop = true;
+        source.playOnAwake = true;
+        source.spatialBlend = 0f;
+        source.volume = 0f;
+        return source;
     }
 
     static PhysicsMaterial LoadOrCreateSlippery()
@@ -305,7 +355,7 @@ public static class BuildScene
         var rules = LoadOrCreate<MatchRules>("MatchRules");
         BuildLight();
         Transform arena = BuildArena(out Object[] bumpers, out ArenaWall wall);
-        Transform stadium = BuildStadium();
+        BuildRoom();
         Transform spawns = BuildSpawns();
 
         GameObject one = PlaceCar(carPrefab, "Car Player 1", 1, spawns.GetChild(0));
@@ -340,30 +390,42 @@ public static class BuildScene
         Set(match, "respawner", respawner);
         Set(match, "arena", shrinker);
 
-        BuildHud(match);
-        BuildLightShow(match, arena, stadium);
-        var crowd = stadium.gameObject.AddComponent<Crowd>();
-        Set(crowd, "match", match);
-        foreach (string side in new[] { "One", "Two" })
-            Set(crowd, "fans" + side, stadium.Find($"Crowd_{side}_0"), stadium.Find($"Crowd_{side}_1"), stadium.Find($"Crowd_{side}_2"));
-
         PartyCamera view = BuildCamera(one.transform, two.transform);
-        GameSounds sounds = BuildSounds(match, cars, bumpers, wall);
+        BuildHud(match, hits, view.GetComponent<Camera>());
+        GameSounds sounds = BuildSounds(match, hits, bumpers, wall);
         OnlineSession online = BuildOnline(match, input, cars);
         BuildMenu(match, input, sounds, online);
+        BuildBlocks(arena, shrinker, wall);
+
+        SkidMarks marks = BuildSkidMarks();
+        foreach (GameObject car in new[] { one, two })
+        {
+            Set(car.GetComponent<SkidEffects>(), "marks", marks);
+            Set(car.GetComponent<CarSounds>(), "match", match);
+        }
+        SetFloat(two.GetComponent<CarSounds>(), "tone", 1.12f);
+
+        ParticleSystem starBits = BuildBits("Stars", "Star_Bit", 0.3f, 0.75f, 0.9f, 1.5f);
+        var impacts = systems.AddComponent<ImpactEffects>();
+        Set(impacts, "hits", hits);
+        Set(impacts, "cars", one.GetComponent<CarVisual>(), two.GetComponent<CarVisual>());
+        Set(impacts, "starBits", starBits);
+        Set(impacts, "view", view);
+
         var sequence = systems.AddComponent<HitSequence>();
         Set(sequence, "view", view);
         Set(sequence, "sounds", sounds);
-        Set(sequence, "arena", shrinker);
+        Set(sequence, "burst", BuildBurst());
+        Set(sequence, "starBits", starBits);
+        Set(sequence, "screwBits", BuildBits("Screws", "Screw", 0.35f, 0.6f, 1.2f, 1.9f));
         Set(sequence, "confetti", BuildConfetti());
-        Set(sequence, "puff", BuildPuff());
         Set(match, "hitSequence", sequence);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
-    static GameSounds BuildSounds(RoundManager match, Object[] cars, Object[] bumpers, ArenaWall wall)
+    static GameSounds BuildSounds(RoundManager match, HitDetector hits, Object[] bumpers, ArenaWall wall)
     {
         var go = new GameObject("Sounds");
         var source = go.AddComponent<AudioSource>();
@@ -373,7 +435,7 @@ public static class BuildScene
         Set(sounds, "clips", System.Array.ConvertAll(System.Enum.GetNames(typeof(Sfx)),
             name => (Object)AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{name}.wav")));
         Set(sounds, "match", match);
-        Set(sounds, "cars", cars);
+        Set(sounds, "hits", hits);
         Set(sounds, "bumpers", System.Array.ConvertAll(bumpers, b => (Object)((Transform)b).GetComponent<Bumper>()));
         Set(sounds, "wall", wall);
         return sounds;
@@ -395,13 +457,13 @@ public static class BuildScene
         main.gravityModifier = 0.45f;
         main.maxParticles = 800;
 
-        Color[] colors = { Palette.PlayerOne, Palette.PlayerTwo, Palette.Target, Palette.Bumper, Palette.Edge };
+        Color[] colors = { Palette.PlayerOne, Palette.PlayerTwo, Palette.ToyYellow, Palette.ToyGreen, Palette.Cream };
         var gradient = new Gradient { mode = GradientMode.Fixed };
         gradient.SetKeys(System.Array.ConvertAll(colors, c => new GradientColorKey(c, (System.Array.IndexOf(colors, c) + 1f) / colors.Length)),
             new[] { new GradientAlphaKey(1f, 0f) });
         main.startColor = new ParticleSystem.MinMaxGradient(gradient) { mode = ParticleSystemGradientMode.RandomColor };
 
-        Burst(particles, 450, ParticleSystemShapeType.Cone, 48f, 0.5f);
+        Burst(particles, 260, ParticleSystemShapeType.Cone, 48f, 0.5f);
         ParticleSystem.LimitVelocityOverLifetimeModule drag = particles.limitVelocityOverLifetime;
         drag.enabled = true;
         drag.limit = 100f;
@@ -416,42 +478,74 @@ public static class BuildScene
         return particles;
     }
 
-    static ParticleSystem BuildSparks()
+    /// Weiße Kugeln wie Watte, die aufgehen und wieder verschwinden.
+    static ParticleSystem BuildSmoke(string name, float smallest, float biggest)
     {
-        ParticleSystem particles = NewParticles("Sparks", "Sparks", PrimitiveMesh(PrimitiveType.Quad));
-        particles.GetComponent<ParticleSystemRenderer>().sharedMaterial.SetColor("_BaseColor", new Color(3f, 3f, 3f, 1f));
-        var look = particles.GetComponent<ParticleSystemRenderer>();
-        look.renderMode = ParticleSystemRenderMode.Stretch;
-        look.velocityScale = 0.05f;
-        look.lengthScale = 1.5f;
-        look.alignment = ParticleSystemRenderSpace.View;
+        ParticleSystem particles = NewParticles(name, "Confetti", PrimitiveMesh(PrimitiveType.Sphere));
+        particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = Materials["Smoke"];
         ParticleSystem.MainModule main = particles.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.2f, 0.5f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 9f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.11f);
-        main.startColor = new ParticleSystem.MinMaxGradient(Palette.BulbOn, Palette.Neon);
-        main.gravityModifier = 0.7f;
-        main.maxParticles = 80;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
+        main.startSize = new ParticleSystem.MinMaxCurve(smallest, biggest);
+        main.maxParticles = 120;
         ParticleSystem.EmissionModule emission = particles.emission;
         emission.enabled = false;
-        ParticleSystem.ShapeModule shape = particles.shape;
-        shape.shapeType = ParticleSystemShapeType.Sphere;
-        shape.radius = 0.1f;
-        ShrinkAtEnd(particles, 0.3f);
+        ParticleSystem.SizeOverLifetimeModule size = particles.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.35f, 0f, 4f), new Keyframe(0.35f, 1f, 0f, 0f), new Keyframe(1f, 0f)));
         return particles;
     }
 
-    static ParticleSystem BuildPuff()
+    /// Umherfliegende Teile aus einem Modell: Sterne oder Schrauben.
+    static ParticleSystem BuildBits(string name, string model, float smallest, float biggest, float shortest, float longest)
     {
-        ParticleSystem particles = NewParticles("Puff", "Puff", PrimitiveMesh(PrimitiveType.Sphere));
+        ParticleSystem particles = NewParticles(name, "Confetti", ModelMesh("Effects", model));
+        particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = Materials[model == "Screw" ? "Chrome" : "Star"];
         ParticleSystem.MainModule main = particles.main;
-        main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
-        main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 7f);
-        main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
-        main.startColor = Palette.Edge;
-        Burst(particles, 22, ParticleSystemShapeType.Sphere, 0f, 0.6f);
-        ShrinkAtEnd(particles, 0.1f);
+        main.startLifetime = new ParticleSystem.MinMaxCurve(shortest, longest);
+        main.startSize = new ParticleSystem.MinMaxCurve(smallest, biggest);
+        main.startRotation3D = true;
+        main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.gravityModifier = 0.8f;
+        main.maxParticles = 160;
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.enabled = false;
+        ParticleSystem.RotationOverLifetimeModule spin = particles.rotationOverLifetime;
+        spin.enabled = true;
+        spin.separateAxes = true;
+        spin.x = spin.y = spin.z = new ParticleSystem.MinMaxCurve(-9f, 9f);
+        ShrinkAtEnd(particles, 0.65f);
         return particles;
+    }
+
+    static Transform BuildBurst()
+    {
+        var burst = new GameObject("Burst");
+        Model("Effects", "Burst", burst.transform, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        return burst.transform;
+    }
+
+    static SkidMarks BuildSkidMarks()
+    {
+        const string path = Root + "/Materials/SkidMarks.mat";
+        var ink = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (ink == null)
+        {
+            ink = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            ink.SetFloat("_Surface", 1f);
+            ink.SetFloat("_Cull", (float)CullMode.Off);
+            ink.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            ink.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            ink.SetFloat("_ZWrite", 0f);
+            ink.SetOverrideTag("RenderType", "Transparent");
+            ink.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            ink.renderQueue = (int)RenderQueue.Transparent;
+            AssetDatabase.CreateAsset(ink, path);
+        }
+        var marks = new GameObject("Skid Marks", typeof(MeshFilter), typeof(MeshRenderer)).AddComponent<SkidMarks>();
+        var renderer = marks.GetComponent<MeshRenderer>();
+        renderer.sharedMaterial = ink;
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+        return marks;
     }
 
     static ParticleSystem NewParticles(string name, string material, Mesh mesh)
@@ -499,7 +593,7 @@ public static class BuildScene
             new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(startsAt, 1f, 0f, 0f), new Keyframe(1f, 0f)));
     }
 
-    static void BuildHud(RoundManager match)
+    static void BuildHud(RoundManager match, HitDetector hits, Camera view)
     {
         const string path = Root + "/UI/PanelSettings.asset";
         var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
@@ -514,7 +608,10 @@ public static class BuildScene
         panel.match = 0.5f;
         EditorUtility.SetDirty(panel);
 
-        Set(NewScreen("HUD", "MatchHud", panel, 0).AddComponent<MatchHud>(), "match", match);
+        var hud = NewScreen("HUD", "MatchHud", panel, 0).AddComponent<MatchHud>();
+        Set(hud, "match", match);
+        Set(hud, "hits", hits);
+        Set(hud, "view", view);
     }
 
     static OnlineSession BuildOnline(RoundManager match, PlayerInputHub input, Object[] cars)
@@ -576,46 +673,10 @@ public static class BuildScene
         return screen;
     }
 
-    static void BuildLightShow(RoundManager match, Transform arena, Transform fair)
-    {
-        var show = new GameObject("LightShow").AddComponent<LightShow>();
-        Transform barrier = arena.Find("Field/Barrier");
-        Set(show, "match", match);
-        Set(show, "evenBulbs", Bulbs(barrier, "Barrier_Bulbs_0"), Bulbs(fair, "Fair_Bulbs_0"));
-        Set(show, "oddBulbs", Bulbs(barrier, "Barrier_Bulbs_1"), Bulbs(fair, "Fair_Bulbs_1"));
-        Set(show, "bulbOn", Materials["BulbOn"]);
-        Set(show, "bulbOff", Materials["BulbOff"]);
-
-        Color[] colors = { Palette.Bumper, Palette.Neon, Palette.BulbOn, Palette.FloorRing };
-        var spots = new Object[colors.Length];
-        for (int i = 0; i < spots.Length; i++)
-        {
-            Transform holder = Child(show.transform, "Spot " + (i + 1), Quaternion.Euler(0f, 45f + 90f * i, 0f) * new Vector3(0f, 14f, 17f));
-            holder.LookAt(Vector3.zero);
-            var spot = holder.gameObject.AddComponent<Light>();
-            spot.type = LightType.Spot;
-            spot.color = colors[i];
-            spot.intensity = 420f;
-            spot.range = 45f;
-            spot.spotAngle = 26f;
-            spot.innerSpotAngle = 18f;
-            spot.shadows = LightShadows.None;
-            spots[i] = spot;
-        }
-        Set(show, "spots", spots);
-    }
-
-    static MeshRenderer Bulbs(Transform parent, string part)
-    {
-        var bulbs = parent.Find(part).GetComponent<MeshRenderer>();
-        bulbs.shadowCastingMode = ShadowCastingMode.Off;
-        return bulbs;
-    }
-
-    /// Kleine gemalte Umgebung mit Lampenbändern, damit Lack, Chrom und Stahlboden etwas zum Spiegeln haben.
+    /// Kleine gemalte Umgebung mit Fenstern und Lampe, damit Plastik, Chrom und Gold etwas zum Spiegeln haben.
     static Cubemap BuildReflection()
     {
-        const string path = Root + "/Materials/FairReflection.cubemap";
+        const string path = Root + "/Materials/RoomReflection.cubemap";
         const int size = 64;
         var cube = AssetDatabase.LoadAssetAtPath<Cubemap>(path);
         if (cube == null)
@@ -649,12 +710,12 @@ public static class BuildScene
 
     static Color Surroundings(Vector3 direction)
     {
-        if (direction.y < 0f) return Color.Lerp(Palette.Bumper.linear * 0.35f, Palette.FloorGap.linear, Mathf.Clamp01(-direction.y * 3f));
-        Color sky = Color.Lerp(Palette.Bumper.linear * 0.7f, Palette.AmbientMid.linear * 0.55f, Mathf.Clamp01(direction.y * 2.2f));
-        float angle = Mathf.Atan2(direction.x, direction.z);
-        bool isLamp = Mathf.Abs(direction.y - 0.42f) < 0.07f && Mathf.Repeat(angle * 5f / Mathf.PI, 1f) < 0.6f
-                      || Mathf.Abs(direction.y - 0.8f) < 0.05f;
-        return isLamp ? Palette.BulbOn.linear * 3f : sky;
+        if (direction.y < 0f) return Color.Lerp(Palette.RugOrange.linear * 0.5f, Palette.AmbientGround.linear * 0.45f, Mathf.Clamp01(-direction.y * 2.5f));
+        Color room = Color.Lerp(Palette.AmbientMid.linear * 0.75f, Palette.AmbientTop.linear * 0.85f, Mathf.Clamp01(direction.y * 1.6f));
+        float angle = Mathf.Repeat(Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg, 120f);
+        bool window = direction.y > 0.28f && direction.y < 0.72f && angle > 20f && angle < 62f && Mathf.Abs(angle - 41f) > 1.5f;
+        bool lamp = direction.y > 0.93f;
+        return window ? Palette.Sun.linear * 1.7f : lamp ? Palette.Sun.linear * 2f : room;
     }
 
     static void BuildLight()
@@ -662,9 +723,17 @@ public static class BuildScene
         var sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = Palette.Sun;
-        sun.intensity = 1.15f;
+        sun.intensity = 1.55f;
         sun.shadows = LightShadows.Soft;
-        sun.transform.rotation = Quaternion.Euler(48f, -38f, 0f);
+        sun.transform.rotation = Quaternion.Euler(52f, -48f, 0f);
+
+        // Schwaches Gegenlicht ohne Schatten, damit die Rückseiten in der Nahaufnahme nicht absaufen.
+        var fill = new GameObject("Fill Light").AddComponent<Light>();
+        fill.type = LightType.Directional;
+        fill.color = Palette.Cream;
+        fill.intensity = 0.4f;
+        fill.shadows = LightShadows.None;
+        fill.transform.rotation = Quaternion.Euler(28f, 140f, 0f);
 
         RenderSettings.sun = sun;
         RenderSettings.skybox = null;
@@ -685,11 +754,7 @@ public static class BuildScene
         var groundBox = ground.gameObject.AddComponent<BoxCollider>();
         groundBox.center = Vector3.down;
         groundBox.size = new Vector3(160f, 2f, 160f);
-        GameObject around = Model("Arena", "Floor", ground, new Vector3(0f, -0.02f, 0f));
-        around.name = "Surroundings";
-        around.transform.localScale = new Vector3(4.2f, 0f, 4.2f);
-        around.GetComponent<MeshRenderer>().sharedMaterials = new[] { Materials["Ground"], Materials["Ground"], Materials["Ground"], Materials["Ground"] };
-        Model("Arena", "Floor", ground, Vector3.zero);
+        Model("Arena", "Rug", ground, new Vector3(0f, -0.012f, 0f));
 
         // Alles unter Field rückt beim Schrumpfen nach innen.
         Transform field = Child(arena.transform, "Field", Vector3.zero);
@@ -699,20 +764,21 @@ public static class BuildScene
         for (int i = 0; i < 3; i++)
         {
             Vector3 position = Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0f, 6.5f);
-            var bumper = new GameObject("Bumper " + (i + 1)) { layer = GroundLayer };
+            var bumper = new GameObject("Stacker " + (i + 1)) { layer = GroundLayer };
             bumper.transform.SetParent(arena.transform);
             bumper.transform.localPosition = position;
             var hitbox = bumper.AddComponent<CapsuleCollider>();
             hitbox.radius = 0.9f;
             hitbox.height = 4f;
             hitbox.center = new Vector3(0f, 0.6f, 0f);
-            GameObject look = Model("Arena", "Bumper", bumper.transform, Vector3.zero);
+            GameObject look = Model("Arena", "Stacker", bumper.transform, Vector3.zero);
             Set(bumper.AddComponent<Bumper>(), "visual", look.transform);
             bumpers[i] = bumper.transform;
         }
         return arena.transform;
     }
 
+    /// Unsichtbare Wand aus Quadern. Die Bauklötze davor setzt BuildBlocks.
     static ArenaWall BuildBarrier(Transform field)
     {
         Transform barrier = Child(field, "Barrier", Vector3.zero);
@@ -723,25 +789,107 @@ public static class BuildScene
         float width = 2f * (ArenaRadius + 2f) * Mathf.Tan(Mathf.PI / BarrierSegments);
         for (int i = 0; i < BarrierSegments; i++)
         {
-            GameObject block = Model("Arena", "Barrier", barrier, Vector3.zero);
-            block.transform.localRotation = Quaternion.Euler(0f, 360f / BarrierSegments * i, 0f);
-            if (i % 2 == 0) Repaint(block, "Edge", "Bumper");
-            // Unsichtbar viel höher und dicker als der Stein, damit niemand darüber oder hindurch fliegt.
-            Box(block, slippery, new Vector3(0f, 4f, ArenaRadius + 1f), new Vector3(width, 10f, 2f));
+            Transform part = Child(barrier, "Wall " + (i + 1), Vector3.zero);
+            part.localRotation = Quaternion.Euler(0f, 360f / BarrierSegments * i, 0f);
+            // Viel höher und dicker als ein Klotz, damit niemand darüber oder hindurch fliegt.
+            Box(part.gameObject, slippery, new Vector3(0f, 4f, ArenaRadius + 1f), new Vector3(width, 10f, 2f));
         }
-        for (int i = 0; i < 2; i++) Model("Arena", "Barrier_Bulbs_" + i, barrier, Vector3.zero);
         return barrier.gameObject.AddComponent<ArenaWall>();
     }
 
-    static Transform BuildStadium()
+    static readonly string[] BlockColors = { "ToyBlue", "ToyRed", "ToyYellow", "ToyGreen", "ToyPurple" };
+
+    static GameObject NewBlock(Transform parent, Vector3 position, float turn, string color)
     {
-        Transform stadium = new GameObject("Stadium").transform;
-        Model("Stadium", "Stands", stadium, Vector3.zero);
-        foreach (string side in new[] { "One", "Two" })
-            for (int i = 0; i < 3; i++)
-                Model("Stadium", $"Crowd_{side}_{i}", stadium, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        for (int i = 0; i < 2; i++) Model("Stadium", "Fair_Bulbs_" + i, stadium, Vector3.zero);
-        return stadium;
+        GameObject block = Model("Arena", "Block", parent, position);
+        block.transform.localRotation = Quaternion.Euler(0f, turn, 0f);
+        Repaint(block, ("ToyBlue", color));
+        return block;
+    }
+
+    static void BuildBlocks(Transform arena, ArenaShrinker shrinker, ArenaWall wall)
+    {
+        const float radius = 16.85f;
+        var random = new System.Random(7);
+        Transform root = Child(arena, "Blocks", Vector3.zero);
+        root.gameObject.layer = 0;
+        var blocks = new Object[BlockCount];
+        for (int i = 0; i < BlockCount; i++)
+        {
+            float angle = 360f / BlockCount * i;
+            float jitter = (float)random.NextDouble() * 14f - 7f;
+            blocks[i] = NewBlock(root, Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, radius), angle + jitter, BlockColors[(i * 2 + i / 5) % BlockColors.Length]).transform;
+        }
+        var ring = root.gameObject.AddComponent<BlockRing>();
+        Set(ring, "arena", shrinker);
+        Set(ring, "wall", wall);
+        Set(ring, "blocks", blocks);
+        SetFloat(ring, "radius", radius);
+    }
+
+    /// Alles rund um den Teppich: Dielen, Bücher, Stifte, Murmeln, Sofas und Wände. Reine Kulisse ohne Kollision.
+    static void BuildRoom()
+    {
+        const float half = 46f, height = 34f;
+        Transform room = new GameObject("Room").transform;
+        GameObject planks = Panel(room, "Planks", new Vector3(0f, -0.02f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(half * 2f, half * 2f), "Planks");
+        planks.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        for (int i = 0; i < 4; i++)
+        {
+            Quaternion turn = Quaternion.Euler(0f, 90f * i, 0f);
+            Panel(room, "Wall", turn * new Vector3(0f, height / 2f, half), turn, new Vector2(half * 2f, height), "Wall");
+            Prop("Sofa", room, turn * new Vector3(0f, 0f, 31f), turn, 1f);
+        }
+
+        Prop("Book", room, new Vector3(-17.5f, 0f, 17.5f), Quaternion.Euler(0f, 24f, 0f), 1f, ("ToyGreen", "ToyPurple"));
+        Prop("Book", room, new Vector3(-17f, 1.9f, 17.8f), Quaternion.Euler(0f, 47f, 0f), 0.92f);
+        Prop("Book", room, new Vector3(22.5f, 0f, -9f), Quaternion.Euler(0f, 74f, 0f), 0.9f, ("ToyGreen", "ToyRed"));
+        Prop("Pencil", room, new Vector3(14f, 0f, 20.5f), Quaternion.Euler(0f, 152f, 0f), 0.95f, ("ToyRed", "ToyYellow"));
+        Prop("Pencil", room, new Vector3(-22f, 0f, -9f), Quaternion.Euler(0f, 110f, 0f), 1f);
+        Prop("Pencil", room, new Vector3(23.5f, 0f, 5f), Quaternion.Euler(0f, 80f, 0f), 1f, ("ToyRed", "ToyBlue"));
+
+        foreach ((float x, float z, float size, string color) in new[]
+                 { (19.6f, 13.6f, 1f, "MarbleBlue"), (21.6f, 12.4f, 0.8f, "MarbleGreen"), (20.9f, 14.9f, 0.7f, "MarblePink"), (-21.5f, 4.5f, 0.9f, "MarblePink"), (-20.4f, 6.3f, 0.7f, "MarbleGreen") })
+            Prop("Marble", room, new Vector3(x, 0f, z), Quaternion.identity, size, ("MarbleBlue", color));
+
+        foreach ((float x, float y, float z, float turn, int color) in new[]
+                 { (-3f, 0f, 20.6f, 20f, 4), (-1.2f, 0f, 21.2f, 50f, 3), (-2.2f, 1.5f, 20.9f, 8f, 2), (4.5f, 0f, 20.2f, 35f, 0), (-21.4f, 0f, 9.4f, 15f, 1), (-20.7f, 0f, -3.6f, 62f, 2),
+                   (21.1f, 0f, 0.4f, 30f, 3), (20.6f, 0f, -3f, 12f, 4), (-14.6f, 0f, -14.8f, 28f, 0), (14.2f, 0f, -15.2f, 55f, 1) })
+            NewBlock(room, new Vector3(x, y, z), turn, BlockColors[color]);
+    }
+
+    static void Prop(string part, Transform parent, Vector3 position, Quaternion turn, float size, params (string from, string to)[] paint)
+    {
+        GameObject prop = Model("Arena", part, parent, position);
+        prop.transform.localRotation = turn;
+        prop.transform.localScale = Vector3.one * size;
+        Repaint(prop, paint);
+    }
+
+    /// Rechteckige Fläche mit Texturkoordinaten in Metern. Ungedreht schaut sie nach -z.
+    static GameObject Panel(Transform parent, string name, Vector3 position, Quaternion turn, Vector2 size, string material)
+    {
+        string path = $"{Root}/Models/Panel_{name}.asset";
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (mesh == null)
+        {
+            mesh = new Mesh();
+            AssetDatabase.CreateAsset(mesh, path);
+        }
+        Vector2 h = size / 2f;
+        mesh.vertices = new[] { new Vector3(-h.x, -h.y), new Vector3(-h.x, h.y), new Vector3(h.x, h.y), new Vector3(h.x, -h.y) };
+        mesh.uv = new[] { new Vector2(-h.x, -h.y), new Vector2(-h.x, h.y), new Vector2(h.x, h.y), new Vector2(h.x, -h.y) };
+        mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+        mesh.RecalculateNormals();
+        mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        EditorUtility.SetDirty(mesh);
+        GameObject panel = new GameObject(name);
+        panel.transform.SetParent(parent, false);
+        panel.transform.SetLocalPositionAndRotation(position, turn);
+        panel.AddComponent<MeshFilter>().sharedMesh = mesh;
+        panel.AddComponent<MeshRenderer>().sharedMaterial = Materials[material];
+        return panel;
     }
 
     static Transform BuildSpawns()
@@ -765,8 +913,8 @@ public static class BuildScene
         var car = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         car.name = name;
         car.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
-        if (number == 2) Repaint(car, "PlayerOne", "PlayerTwo");
-        Model("Car", "Car_Number" + number, car.transform.Find("Visual/Body"), Vector3.zero);
+        Model("Car", number == 1 ? "Head_Bull" : "Head_Penguin", car.transform.Find("Visual/Body/Head"), Vector3.zero);
+        if (number == 2) Repaint(car, ("PlayerOne", "PlayerTwo"), ("Fur", "EyeWhite"), ("Paw", "Penguin"));
         return car;
     }
 
@@ -775,7 +923,7 @@ public static class BuildScene
         var go = new GameObject("Main Camera") { tag = "MainCamera" };
         var camera = go.AddComponent<Camera>();
         camera.clearFlags = CameraClearFlags.SolidColor;
-        camera.backgroundColor = Palette.Sky;
+        camera.backgroundColor = Palette.Wall;
         camera.fieldOfView = 38f;
         camera.farClipPlane = 200f;
         go.AddComponent<AudioListener>();
@@ -790,6 +938,12 @@ public static class BuildScene
         var volume = new GameObject("Look").AddComponent<Volume>();
         volume.isGlobal = true;
         volume.sharedProfile = LoadOrCreateLook();
+        var closeUp = new GameObject("Close-up Look").AddComponent<Volume>();
+        closeUp.isGlobal = true;
+        closeUp.priority = 1f;
+        closeUp.weight = 0f;
+        closeUp.sharedProfile = LoadOrCreateCloseUpLook();
+        Set(party, "closeUpLook", closeUp);
         return party;
     }
 
@@ -804,6 +958,24 @@ public static class BuildScene
         Add<Bloom>(profile, b => { b.intensity.Override(0.7f); b.threshold.Override(1.05f); });
         Add<Vignette>(profile, v => v.intensity.Override(0.18f));
         Add<ColorAdjustments>(profile, c => { c.saturation.Override(12f); c.contrast.Override(8f); });
+        return profile;
+    }
+
+    static VolumeProfile LoadOrCreateCloseUpLook()
+    {
+        const string path = Root + "/Settings/CloseUpLook.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+        if (profile != null) return profile;
+        profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(profile, path);
+        Add<DepthOfField>(profile, d =>
+        {
+            d.mode.Override(DepthOfFieldMode.Gaussian);
+            d.gaussianStart.Override(14f);
+            d.gaussianEnd.Override(38f);
+            d.gaussianMaxRadius.Override(1.2f);
+            d.highQualitySampling.Override(true);
+        });
         return profile;
     }
 
@@ -851,6 +1023,13 @@ public static class BuildScene
             for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
         }
         else property.objectReferenceValue = values[0];
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    static void SetFloat(Object target, string field, float value)
+    {
+        var so = new SerializedObject(target);
+        so.FindProperty(field).floatValue = value;
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 

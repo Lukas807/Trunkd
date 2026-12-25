@@ -1,11 +1,11 @@
 # Trunk'd
 
-Kleines, chaotisches Party-Minispiel im Autoscooter für zwei Spieler, an einem Bildschirm oder online: Ramm den Gegner hinten in die gelbe Seite und schütze deine eigene.
+Kleines, chaotisches Party-Minispiel für zwei Spieler, an einem Bildschirm oder online: Boller und Frieda rammen sich mit Aufzieh-Scootern durchs Spielzimmer. Düse dem Gegner mit Vollgas in die Seite!
 
 - **Unity** 6000.7.0f1 (LTS), URP, Input System
 - **Szene** `Assets/Trunkd/Scenes/Game.unity`
 - **Fahrwerte** `Assets/Trunkd/Settings/CarTuning.asset` – Änderungen wirken sofort, auch im Play Mode
-- **Spielregeln** `Assets/Trunkd/Settings/MatchRules.asset` – ganz oben `Winner Rule`: Fahrer oder Kofferraum-Besitzer gewinnt
+- **Spielregeln** `Assets/Trunkd/Settings/MatchRules.asset` – ganz oben `Winner Rule`: der Rammende oder der Gerammte gewinnt
 
 ## Herunterladen und spielen (Windows)
 
@@ -31,7 +31,7 @@ oder in Unity über File > Build Profiles.
 
 ## Steuerung
 
-| | Spieler 1 (orange) | Spieler 2 (türkis) |
+| | Spieler 1: Boller (rot) | Spieler 2: Frieda (blau) |
 |---|---|---|
 | Tastatur | W A S D | Pfeiltasten |
 | Gamepad | zweites angeschlossenes | erstes angeschlossenes |
@@ -42,29 +42,31 @@ Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick 
 
 ## Regeln
 
-- Wer den Gegner mit Mindesttempo, vorwärts oder rückwärts, seitlich im hinteren Bereich (gelbe Fläche) rammt, gewinnt die Runde. Auffahren genau von hinten, Frontalcrashs und Streifen zählen nicht.
+- Nur ein **Volltreffer** gewinnt die Runde: mit Schwung und ziemlich gerade in die linke oder rechte Seite des Gegners, vorwärts oder rückwärts. Heck und Nase zählen nie.
+- Alles andere ist nur ein Rempler: „gestreift“ (kurzes Quietschen, der Kopf nickt) oder „satt“ (dumpfer Schlag, Sterne, beide prallen ab).
+- Wer scharf lenkt oder hart bremst, rutscht: Die Reifen quietschen, qualmen und ziehen Spuren.
 - Wer zuerst drei Runden hat, gewinnt das Match. Treffen beide gleichzeitig, wird die Runde wiederholt.
-- Eine Bande umgibt die Arena, niemand kann herausfallen. Gerät ein Auto doch einmal dahinter, kommt es nach 1,5 Sekunden zurück und ist kurz geschützt (es blinkt).
-- Nach 60 Sekunden rückt die Bande nach innen, bis die Arena halb so breit ist.
+- Eine Mauer aus Bauklötzen umgibt die Arena, niemand kann herausfallen. Gerät ein Auto doch einmal dahinter, kommt es nach 1,5 Sekunden zurück und ist kurz geschützt (es blinkt).
+- Nach 60 Sekunden rücken die Klötze nach innen, bis die Arena halb so breit ist.
 
 ## Aufbau
 
 | Ordner in `Assets/Trunkd/Scripts` | Aufgabe |
 |---|---|
-| `Vehicle` | Fahrphysik, Fahrwerte, Rad- und Karosseriebewegung, Funken am Stromabnehmer |
+| `Vehicle` | Fahrphysik, Fahrwerte, wackelnde Köpfe und Luftringe, Reifenspuren, Qualm, Motor- und Reifengeräusche |
 | `Input` | Tastatur und Gamepads den Spielern zuordnen |
-| `Hits` | Treffererkennung an den hinteren Seiten |
-| `Effects` | Treffer-Moment, Sounds |
+| `Hits` | Bewertung der Zusammenstöße: gestreift, satt oder Volltreffer |
+| `Effects` | Knockout-Szene, Rempler-Effekte, Sounds |
 | `Match` | Regeln, Punktestand, Rundenablauf, HUD, Startmenü und Pause (Aussehen in `Assets/Trunkd/UI`) |
-| `Arena` | Bande, Schrumpfen, Prellböcke, Aufstellen der Autos, Publikum, Lichterketten und Scheinwerfer |
+| `Arena` | Mauer aus Bauklötzen, Schrumpfen, Stapeltürme, Aufstellen der Autos |
 | `Online` | Spiel erstellen und beitreten, Abgleich zwischen beiden PCs (siehe `NETWORKING.md`) |
 | `Camera` | Kamera, die beide Autos im Bild hält |
-| `Common` | Farbpalette |
+| `Common` | Farbpalette, Namen der Fahrer |
 
 `Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nichts im Ordner `Settings`.
 
-`Tools/make_models.py` baut alle Modelle und das Programmsymbol neu: `blender -b --factory-startup -P Tools/make_models.py`
+`Tools/make_models.py` baut alle Modelle, die Porträts und das Programmsymbol neu: `blender -b --factory-startup -P Tools/make_models.py`
 
-`Tools/make_sounds.py` berechnet alle Sounds neu (Python mit numpy).
+`Tools/make_textures.py` berechnet die Texturen neu (Python mit numpy, zum Beispiel das aus Blender).
 
 Tests: Window > General > Test Runner > PlayMode.

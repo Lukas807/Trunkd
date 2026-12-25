@@ -15,8 +15,6 @@ namespace Trunkd
         enum Page { Main, Online, Join, Waiting, Pause }
 
         const string VolumeKey = "Volume";
-        const int BulbsPerRow = 19;
-        const long BlinkMilliseconds = 380;
         readonly (string name, float volume)[] volumeSteps = { ("AUS", 0f), ("LEISE", 0.3f), ("MITTEL", 0.6f), ("LAUT", 1f) };
 
         [SerializeField] RoundManager match;
@@ -75,24 +73,7 @@ namespace Trunkd
                 rows[i].RegisterCallback<PointerEnterEvent>(_ => Select(row));
                 rows[i].RegisterCallback<ClickEvent>(_ => Run(row));
             }
-            root.Query(className: "sign__bulbs").ForEach(AddBulbs);
             wasOpen = false;
-        }
-
-        static void AddBulbs(VisualElement row)
-        {
-            row.Clear();
-            for (int i = 0; i < BulbsPerRow; i++)
-            {
-                var bulb = new VisualElement();
-                bulb.AddToClassList("sign__bulb");
-                bulb.EnableInClassList("sign__bulb--on", i % 2 == 0);
-                row.Add(bulb);
-            }
-            row.schedule.Execute(() =>
-            {
-                foreach (VisualElement bulb in row.Children()) bulb.ToggleInClassList("sign__bulb--on");
-            }).Every(BlinkMilliseconds);
         }
 
         static string CleanCode(string typed) =>
@@ -216,7 +197,7 @@ namespace Trunkd
         {
             if (row == selected) return;
             selected = row;
-            sounds.Play(Sfx.Thump, 0.4f, 1.5f);
+            sounds.Play(Sfx.Select, 0.6f);
             ShowRows();
         }
 
@@ -235,7 +216,7 @@ namespace Trunkd
         {
             selected = row;
             ShowRows();
-            sounds.Play(Sfx.Pop, 0.7f);
+            sounds.Play(Sfx.Confirm, 0.6f);
             entries[row].run();
         }
 

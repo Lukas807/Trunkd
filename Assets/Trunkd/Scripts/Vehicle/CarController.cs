@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Trunkd
 {
     /// <summary>
-    /// Arcade-Fahrphysik auf einem Rigidbody: vier gefederte Strahlen statt WheelCollidern,
+    /// Arcade-Fahrphysik auf einem Rigidbody: vier gefederte Strahlen statt Rädern,
     /// Tempo und Seitenhalt werden direkt gesetzt. Kennt weder Eingabegeräte noch Spielregeln.
     /// </summary>
     [RequireComponent(typeof(Rigidbody))]
@@ -15,7 +15,7 @@ namespace Trunkd
         const float TiltedDot = 0.4f;
 
         [SerializeField] CarTuning tuning;
-        [Tooltip("Aufhängungspunkte der vier Räder. Der Abstand zum Fahrzeugboden ist die Federlänge.")]
+        [Tooltip("Vier Stützpunkte unter dem Auto. Der Abstand zum Fahrzeugboden ist die Federlänge.")]
         [SerializeField] Transform[] wheelMounts;
         [SerializeField] LayerMask groundMask = 1;
 
@@ -30,9 +30,6 @@ namespace Trunkd
 
         /// <summary>In jedem Physikschritt, in dem dieses Auto ein anderes berührt. Erster Wert ist dieses Auto.</summary>
         public event Action<CarController, Collision> TouchingCar;
-
-        /// <summary>Dieses Auto wurde mit dem genannten Tempo (m/s) angerempelt.</summary>
-        public event Action<float> Bumped;
 
         public CarTuning Tuning => tuning;
         public Rigidbody Body => body;
@@ -89,7 +86,8 @@ namespace Trunkd
         /// <summary>Setzt das Auto stehend und ohne Restschwung an eine neue Stelle.</summary>
         public void ResetTo(Vector3 position, Quaternion rotation)
         {
-            SetFrozen(false);
+            enabled = true;
+            body.detectCollisions = true;
             transform.SetPositionAndRotation(position, rotation);
             body.position = position;
             body.rotation = rotation;
@@ -100,27 +98,13 @@ namespace Trunkd
             throttle = steer = 0f;
         }
 
-        /// <summary>Eingefroren: keine Physik und keine Kollision, damit eine Animation das Auto frei bewegen kann.</summary>
-        public void SetFrozen(bool frozen)
-        {
-            if (frozen && !body.isKinematic) body.linearVelocity = body.angularVelocity = Vector3.zero;
-            // Ohne das Ausschalten würde die Interpolation gegen die Animation arbeiten.
-            body.interpolation = frozen ? RigidbodyInterpolation.None : RigidbodyInterpolation.Interpolate;
-            body.isKinematic = frozen;
-            body.detectCollisions = !frozen;
-            enabled = !frozen;
-        }
-
         /// <summary>Schleudert das Auto taumelnd und ohne Kollision weg. Es fährt erst nach <see cref="ResetTo"/> wieder.</summary>
         public void LaunchAway(Vector3 velocity)
         {
-            SetFrozen(false);
             enabled = false;
             body.detectCollisions = false;
-            body.position = transform.position;
-            body.rotation = transform.rotation;
             body.linearVelocity = velocity;
-            body.angularVelocity = Vector3.Cross(Vector3.up, velocity).normalized * 9f + Vector3.up * 5f;
+            body.angularVelocity = Vector3.Cross(Vector3.up, velocity).normalized * 7f + Vector3.up * 4f;
         }
 
         void FixedUpdate()
@@ -239,7 +223,6 @@ namespace Trunkd
 
             bumpCooldownLeft = BumpCooldown;
             Knock(away * (incomingSpeed * tuning.bumpForce) + Vector3.up * (incomingSpeed * tuning.bumpLift));
-            Bumped?.Invoke(incomingSpeed);
         }
 
         void OnCollisionStay(Collision collision)

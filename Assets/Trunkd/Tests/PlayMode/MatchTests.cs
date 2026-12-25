@@ -35,6 +35,7 @@ namespace Trunkd.Tests
         CarController one;
         CarController two;
         MatchHud hud;
+        HitDetector hits;
         WinnerRule originalRule;
         bool originalReverse;
 
@@ -45,6 +46,7 @@ namespace Trunkd.Tests
             yield return SceneManager.LoadSceneAsync("Game");
             match = Object.FindAnyObjectByType<RoundManager>();
             hud = Object.FindAnyObjectByType<MatchHud>();
+            hits = Object.FindAnyObjectByType<HitDetector>();
             originalRule = match.Rules.winnerRule;
             originalReverse = match.Rules.reverseHitsCount;
             match.Rules.winnerRule = WinnerRule.DriverWins;
@@ -90,12 +92,12 @@ namespace Trunkd.Tests
             Hold();
         }
 
-        IEnumerator HitRearSide() => DriveAt(new Vector3(-5f, 0f, -1.2f), 90f, 1.5f);
+        IEnumerator HitSide() => DriveAt(new Vector3(-6f, 0f, 0f), 90f, 1.5f);
 
         /// <summary>Treffer landen und die ganze Treffer-Szene abwarten.</summary>
         IEnumerator ScoreForPlayerOne()
         {
-            yield return HitRearSide();
+            yield return HitSide();
             Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
             for (float t = 0f; match.Phase == RoundPhase.HitMoment; t += Time.unscaledDeltaTime)
             {
@@ -119,7 +121,7 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator RammingTheRearSide_WinsTheRound_AndNextRoundStartsByItself()
+        public IEnumerator RammingTheSide_WinsTheRound_AndNextRoundStartsByItself()
         {
             yield return StartGame();
             yield return ScoreForPlayerOne();
@@ -127,16 +129,16 @@ namespace Trunkd.Tests
             Assert.AreEqual(1, match.Score.RoundsOf(0));
             Assert.AreEqual(0, match.Score.RoundsOf(1));
             yield return null;
-            StringAssert.Contains("SPIELER 1", Banner);
+            StringAssert.Contains("BOLLER", Banner);
             yield return Until(RoundPhase.Playing);
             Assert.AreEqual(2, match.RoundNumber);
         }
 
         [UnityTest]
-        public IEnumerator TrunkOwnerWins_FlipsTheResult()
+        public IEnumerator VictimWins_FlipsTheResult()
         {
             yield return StartGame();
-            match.Rules.winnerRule = WinnerRule.TrunkOwnerWins;
+            match.Rules.winnerRule = WinnerRule.VictimWins;
             yield return ScoreForPlayerOne();
             Assert.AreEqual(0, match.Score.RoundsOf(0));
             Assert.AreEqual(1, match.Score.RoundsOf(1));
@@ -144,16 +146,20 @@ namespace Trunkd.Tests
 
         // Versatz zum Opfer, das nach Norden zeigt, und eigene Fahrtrichtung in Grad
         [UnityTest]
-        public IEnumerator RearSide_CountsFromManyDirections()
+        public IEnumerator Side_CountsFromManyDirections()
         {
             yield return StartGame();
             var approaches = new[]
             {
-                (new Vector3(7f, 0f, -1.2f), 270f),       // rechte Seite
-                (new Vector3(-5f, 0f, -6.2f), 45f),       // schräg von hinten links
+                (new Vector3(7f, 0f, 0f), 270f),          // rechte Seite
+                (new Vector3(-6f, 0f, 1f), 90f),          // Seite im vorderen Bereich
+                (new Vector3(-6f, 0f, -1f), 90f),         // Seite im hinteren Bereich
+                (new Vector3(-6f, 0f, -4.6f), 45f),       // schräg von hinten, die Ecke am Heck berührt zuerst
+                (new Vector3(5.6f, 0f, 3.2f), 240f),      // schräg von vorn, die Ecke an der Nase berührt zuerst
             };
             foreach ((Vector3 offset, float heading) in approaches)
             {
+                match.StartMatch();
                 yield return DriveAt(offset, heading, 1.2f);
                 Assert.AreEqual(0, match.RoundWinner, $"Kein Treffer aus {offset}");
             }
@@ -165,15 +171,44 @@ namespace Trunkd.Tests
             yield return StartGame();
             var approaches = new[]
             {
-                ("genau von hinten", new Vector3(0f, 0f, -7f), 0f, 0.7f),
+                ("genau von hinten", new Vector3(0f, 0f, -8f), 0f, 0.7f),
+                ("von hinten versetzt", new Vector3(1.2f, 0f, -8f), 0f, 0.7f),
+                ("schräg auf die Heckecke", new Vector3(-6f, 0f, -6.4f), 45f, 0.6f),
                 ("frontal", new Vector3(0f, 0f, 8f), 180f, 0.7f),
-                ("vorne in die Seite", new Vector3(-7f, 0f, 1.3f), 90f, 0.5f),
-                ("streift parallel vorbei", new Vector3(1.9f, 0f, -7f), 0f, 0.6f)
+                ("an der Nase vorbei", new Vector3(-7f, 0f, 2.6f), 90f, 0.6f),
+                ("streift parallel vorbei", new Vector3(2.3f, 0f, -7f), 0f, 0.7f)
             };
+            int contacts = 0;
+            hits.Impacted += _ => contacts++;
             foreach ((string name, Vector3 offset, float heading, float seconds) in approaches)
             {
+                contacts = 0;
                 yield return DriveAt(offset, heading, seconds);
                 Assert.AreEqual(RoundPhase.Playing, match.Phase, name);
+                Assert.Greater(contacts, 0, name + ": Die Autos haben sich gar nicht berührt.");
+            }
+        }
+
+        /// <summary>Gleiche Stelle, unterschiedlich viel Schwung: erst Berührung, dann Rempler, dann Volltreffer.</summary>
+        [UnityTest]
+        public IEnumerator SpeedDecidesHowHardTheHitIs()
+        {
+            yield return StartGame();
+            var steps = new[] { (0.15f, HitGrade.Graze), (0.5f, HitGrade.Solid), (3f, HitGrade.Full) };
+            foreach ((float runUp, HitGrade expected) in steps)
+            {
+                Impact? first = null;
+                void Remember(Impact impact) => first ??= impact;
+                yield return Until(RoundPhase.Playing, 15f);
+                yield return new WaitForSeconds(0.6f);
+                hits.Impacted += Remember;
+                yield return DriveAt(new Vector3(-2.9f - runUp, 0f, 0f), 90f, 0.7f);
+                hits.Impacted -= Remember;
+                Assert.IsTrue(first.HasValue, $"{runUp} m Anlauf: keine Berührung");
+                Debug.Log($"[Messung] {runUp} m Anlauf: {first.Value.Speed:F1} m/s, {first.Value.Grade}");
+                Assert.AreEqual(expected, first.Value.Grade, $"{runUp} m Anlauf, {first.Value.Speed:F1} m/s");
+                Assert.AreEqual(0, first.Value.Attacker);
+                Assert.AreEqual(expected == HitGrade.Full ? RoundPhase.HitMoment : RoundPhase.Playing, match.Phase);
             }
         }
 
@@ -181,7 +216,7 @@ namespace Trunkd.Tests
         public IEnumerator ReverseHit_CountsOnlyWhenTheRuleAllowsIt()
         {
             yield return StartGame();
-            Vector3 left = new Vector3(-7f, 0f, -1.2f);
+            Vector3 left = new Vector3(-7f, 0f, 0f);
             match.Rules.reverseHitsCount = false;
             yield return DriveAt(left, 270f, 1.2f, Key.S);
             Assert.AreEqual(RoundPhase.Playing, match.Phase, "ausgeschaltet");
@@ -195,23 +230,22 @@ namespace Trunkd.Tests
         {
             yield return StartGame();
             float normalTime = Time.timeScale;
-            yield return HitRearSide();
-            var sequence = Object.FindAnyObjectByType<HitSequence>();
-            var driver = one.GetComponent<CarPose>();
-            var victim = two.GetComponent<CarPose>();
-            bool slowMotion = false, tiny = false, inTrunk = false, swollen = false, exploded = false;
+            yield return HitSide();
+            Transform driver = one.transform.Find("Visual");
+            var burst = GameObject.Find("Burst");
+            bool slowMotion = false, bang = false, dance = false, message = false;
             while (match.Phase == RoundPhase.HitMoment)
             {
                 slowMotion |= Time.timeScale < normalTime * 0.5f;
-                tiny |= driver.Scale.x < 0.4f;
-                inTrunk |= !exploded && driver.Scale.x < 0.4f && Vector3.Distance(one.transform.position, victim.TrunkPosition) < 0.05f;
-                swollen |= victim.Scale.x > 1.2f;
-                exploded |= sequence.HasExploded;
+                bang |= burst != null && burst.activeInHierarchy && burst.transform.localScale.x > 0.8f;
+                dance |= driver.localPosition.y > 0.8f;
+                message |= Banner.Contains("VOLLTREFFER");
                 Assert.AreEqual(0, match.Score.RoundsOf(0), "Punkt darf erst nach der Szene erscheinen.");
                 yield return null;
             }
-            Assert.IsTrue(slowMotion && tiny && inTrunk && swollen && exploded,
-                $"Zeitlupe {slowMotion}, klein {tiny}, im Kofferraum {inTrunk}, ausgebeult {swollen}, Explosion {exploded}");
+            Assert.IsTrue(slowMotion && bang && dance && message,
+                $"Zeitlupe {slowMotion}, Knall {bang}, Freudentanz {dance}, Anzeige {message}");
+            Assert.IsFalse(burst.activeInHierarchy, "Der Knall bleibt stehen.");
             AssertClean(normalTime);
             yield return new WaitForSeconds(1f);
             Assert.Greater(new Vector2(two.transform.position.x, two.transform.position.z).magnitude, 16f, "Getroffenes Auto ist nicht weggeflogen.");
@@ -221,12 +255,12 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator HitMoment_CanBeSkippedAtAnyTime([Values(0.3f, 0.7f, 1.2f, 2f, 2.8f)] float moment)
+        public IEnumerator HitMoment_CanBeSkippedAtAnyTime([Values(0.3f, 0.9f, 1.5f, 2.1f, 2.6f)] float moment)
         {
             yield return StartGame();
             Time.timeScale = 1f;
             yield return Until(RoundPhase.Playing);
-            yield return HitRearSide();
+            yield return HitSide();
             yield return new WaitForSecondsRealtime(moment);
             Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
             Hold(Key.Space);
@@ -252,20 +286,12 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator TooSlow_DoesNotCount()
-        {
-            yield return StartGame();
-            yield return DriveAt(new Vector3(-2.86f, 0f, -1.2f), 90f, 0.25f); // 15 cm Anlauf: rund 3,5 m/s
-            Assert.AreEqual(RoundPhase.Playing, match.Phase);
-        }
-
-        [UnityTest]
         public IEnumerator ProtectedCar_CannotBeHit()
         {
             yield return StartGame();
             yield return Until(RoundPhase.Playing);
             two.GetComponent<CarShield>().Protect(5f);
-            yield return HitRearSide();
+            yield return HitSide();
             Assert.AreEqual(RoundPhase.Playing, match.Phase);
         }
 

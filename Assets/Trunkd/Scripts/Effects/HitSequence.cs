@@ -5,72 +5,60 @@ using UnityEngine;
 namespace Trunkd
 {
     /// <summary>
-    /// Der Treffer-Moment: Zeitlupe, das rammende Auto wird klein gequetscht und in den Kofferraum gesaugt,
-    /// Klappe zu, das große Auto hüpft und beult sich aus, Konfetti-Explosion.
+    /// Der Volltreffer: Zeitlupe aus der Nähe mit Comic-Knall, Sternen und Schrauben, der Gegner hebt ab
+    /// und fliegt aus dem Spielzimmer, der Sieger hüpft vor Freude.
     /// Läuft in Echtzeit unabhängig von der Zeitlupe und lässt sich jederzeit abbrechen.
     /// </summary>
     public sealed class HitSequence : MonoBehaviour
     {
         [Header("Dauer der Abschnitte in Sekunden")]
-        [SerializeField] float slowMotionTime = 0.55f;
-        [SerializeField] float squashTime = 0.35f;
-        [SerializeField] float suckTime = 0.42f;
-        [SerializeField] float slamTime = 0.14f;
-        [SerializeField] float struggleTime = 1f;
-        [SerializeField] float flightTime = 1f;
+        [SerializeField] float slowMotionTime = 1.35f;
+        [SerializeField] float flightTime = 0.45f;
+        [SerializeField] float danceTime = 1.1f;
 
         [Header("Wirkung")]
-        [Tooltip("Tempo der Zeitlupe. 0,12 = gut achtmal langsamer.")]
-        [Range(0.02f, 1f)] [SerializeField] float slowMotion = 0.12f;
-        [Tooltip("Größe des kleinen Autos im Kofferraum.")]
-        [Range(0.1f, 0.6f)] [SerializeField] float smallSize = 0.32f;
-        [SerializeField] float closeUpDistance = 13f;
-        [Tooltip("Tempo in m/s, mit dem das getroffene Auto aus der Arena fliegt (waagerecht, hoch).")]
-        [SerializeField] Vector2 launchSpeed = new Vector2(24f, 21f);
+        [Tooltip("Tempo der Zeitlupe. 0,06 = gut sechzehnmal langsamer.")]
+        [Range(0.02f, 1f)] [SerializeField] float slowMotion = 0.06f;
+        [SerializeField] float closeUpDistance = 10f;
+        [Tooltip("Tempo in m/s, mit dem das getroffene Auto wegfliegt (waagerecht, hoch).")]
+        [SerializeField] Vector2 launchSpeed = new Vector2(25f, 20f);
+        [SerializeField] int stars = 24;
+        [SerializeField] int screws = 14;
 
         [Header("Verbindungen")]
         [SerializeField] PartyCamera view;
         [SerializeField] GameSounds sounds;
-        [SerializeField] ArenaShrinker arena;
+        [SerializeField] Transform burst;
+        [SerializeField] ParticleSystem starBits;
+        [SerializeField] ParticleSystem screwBits;
         [SerializeField] ParticleSystem confetti;
-        [SerializeField] ParticleSystem puff;
 
-        CarController driver;
-        CarController victim;
         CarPose driverPose;
-        CarPose victimPose;
+        CarVisual driverLook;
+        CarVisual victimLook;
         Coroutine running;
         float normalTimeScale;
-        Vector3 landing;
 
         public bool IsPlaying { get; private set; }
-        /// <summary>Ab der Explosion bis zum Ende der Szene.</summary>
-        public bool HasExploded { get; private set; }
 
-        public void Play(CarController driverCar, CarController victimCar)
+        void Awake() => burst.gameObject.SetActive(false);
+
+        public void Play(CarController driver, CarController victim)
         {
-            driver = driverCar;
-            victim = victimCar;
             driverPose = driver.GetComponent<CarPose>();
-            victimPose = victim.GetComponent<CarPose>();
+            driverLook = driver.GetComponent<CarVisual>();
+            victimLook = victim.GetComponent<CarVisual>();
             normalTimeScale = Time.timeScale;
-            HasExploded = false;
             IsPlaying = true;
-            running = StartCoroutine(Run());
+            running = StartCoroutine(Run(driver, victim));
         }
 
-        /// <summary>Springt ans Ende: rammendes Auto steht auf der Arena, das getroffene ist weg.</summary>
+        /// <summary>Springt ans Ende: Der Sieger steht auf dem Teppich, der andere ist unterwegs.</summary>
         public void Skip()
         {
             if (!IsPlaying) return;
             StopCoroutine(running);
             sounds.StopAll();
-            if (!HasExploded)
-            {
-                landing = LandingSpot();
-                Explode();
-            }
-            PutDriverDown();
             Finish();
         }
 
@@ -85,142 +73,83 @@ namespace Trunkd
         {
             Time.timeScale = normalTimeScale;
             view.EndCloseUp();
+            burst.gameObject.SetActive(false);
             driverPose.Restore();
-            victimPose.Restore();
+            LookAhead();
             IsPlaying = false;
-            HasExploded = false;
         }
 
-        IEnumerator Run()
+        void LookAhead()
         {
-            // 1. Zeitlupe: der echte Aufprall läuft langsam weiter, die Kamera zoomt heran.
+            driverLook.LookTowards(null);
+            victimLook.LookTowards(null);
+        }
+
+        IEnumerator Run(CarController driver, CarController victim)
+        {
+            Vector3 push = victim.transform.position - driver.transform.position;
+            push.y = 0f;
+            push = push.sqrMagnitude > 0.01f ? push.normalized : driver.transform.forward;
+            Vector3 middle = (victim.transform.position + driver.transform.position) * 0.5f + Vector3.up * 0.9f;
+
+            // 1. Knall in Zeitlupe
+            victim.LaunchAway(push * launchSpeed.x + Vector3.up * launchSpeed.y);
+            driverLook.Kick(-push, 1.2f);
+            victimLook.Kick(push, 2f);
             sounds.Play(Sfx.Crash);
-            view.Shake(0.5f);
-            view.StartCloseUp(driver.transform, victim.transform, closeUpDistance);
+            view.Shake(0.8f);
+            view.StartCloseUp(middle + push * 0.6f + Vector3.up * 0.5f, push, closeUpDistance);
             Time.timeScale = normalTimeScale * slowMotion;
-            yield return Animate(slowMotionTime, _ => { });
+            // Beide zeigen der Kamera ihr Gesicht: Der Sieger schielt zum Gegner, der guckt fassungslos ins Bild.
+            driverLook.LookTowards(push * 0.9f - view.CloseUpDirection);
+            victimLook.LookTowards(-push * 0.35f - view.CloseUpDirection);
+            Scatter(starBits, stars, middle, push);
+            Scatter(screwBits, screws, middle, push);
+
+            burst.position = middle + view.CloseUpDirection * 2.2f + Vector3.up * 0.6f;
+            burst.rotation = Quaternion.LookRotation(view.CloseUpDirection);
+            burst.gameObject.SetActive(true);
+            yield return Animate(slowMotionTime, p =>
+            {
+                float grow = Overshoot(Mathf.Clamp01(p * 7f));
+                float fade = Mathf.Clamp01((1f - p) * 9f);
+                burst.localScale = Vector3.one * Mathf.Max(0.01f, grow * fade * (1f + 0.12f * p));
+            });
+            burst.gameObject.SetActive(false);
             Time.timeScale = normalTimeScale;
 
-            driver.SetFrozen(true);
-            victim.SetFrozen(true);
-            Vector3 driverStart = driver.transform.position;
-            Quaternion driverTurn = driver.transform.rotation;
-            Vector3 victimStart = victim.transform.position;
-            Quaternion victimTurn = victim.transform.rotation;
-            Vector3 victimSpot = arena.ClampInside(victimStart, 2.5f);
-            Quaternion victimUpright = Quaternion.LookRotation(FlatForward(victim.transform));
-            Vector3 driverSpot = victimSpot + (driverStart - victimStart);
-            driverSpot.y = 0f;
+            // 2. Abflug
+            LookAhead();
+            sounds.Play(Sfx.Fly);
+            view.EndCloseUp();
+            view.Shake(0.5f);
+            confetti.transform.position = middle;
+            confetti.Play();
+            yield return Animate(flightTime, _ => { });
 
-            // 2. Plopp: platt drücken, dann klein zusammenschnurren.
-            sounds.Play(Sfx.Pop);
-            puff.transform.position = driverSpot + Vector3.up;
-            puff.Play();
-            Vector3 flat = new Vector3(1.35f, 0.35f, 1.35f);
-            yield return Animate(squashTime, p =>
+            // 3. Freudentanz: zwei Hüpfer mit Drehung
+            yield return Animate(danceTime, p =>
             {
-                float settle = Smooth(p);
-                victim.transform.SetPositionAndRotation(Vector3.Lerp(victimStart, victimSpot, settle),
-                    Quaternion.Slerp(victimTurn, victimUpright, settle));
-                driver.transform.position = Vector3.Lerp(driverStart, driverSpot, settle);
-                driverPose.Scale = p < 0.45f
-                    ? Vector3.Lerp(Vector3.one, flat, Smooth(p / 0.45f))
-                    : Vector3.LerpUnclamped(flat, Vector3.one * smallSize, Overshoot((p - 0.45f) / 0.55f));
-            });
-
-            // 3. In hohem Bogen in den Kofferraum.
-            sounds.Play(Sfx.Suck);
-            yield return Animate(suckTime, p =>
-            {
-                float pull = p * p;
-                Vector3 path = Vector3.Lerp(driverSpot, victimPose.TrunkPosition, pull);
-                driver.transform.position = path + Vector3.up * (3f * Mathf.Sin(pull * Mathf.PI));
-                driver.transform.rotation = victimUpright * Quaternion.Euler(720f * pull, 0f, 0f);
-            });
-
-            // 4. Klappe zu.
-            yield return Animate(slamTime, p => victimPose.SetLid(1f - p * p));
-            sounds.Play(Sfx.Slam);
-            view.Shake(0.75f);
-
-            // 5. Hüpfen und ausbeulen, immer heftiger.
-            int hopsPlayed = 0;
-            const int hops = 4;
-            yield return Animate(struggleTime, p =>
-            {
-                float beat = p * hops;
-                if (hopsPlayed < Mathf.Min(hops, Mathf.FloorToInt(beat) + 1))
-                {
-                    sounds.Play(Sfx.Thump, 1f, 0.9f + 0.15f * hopsPlayed);
-                    view.Shake(0.2f + 0.08f * hopsPlayed);
-                    hopsPlayed++;
-                }
-                float hop = Mathf.Abs(Mathf.Sin(beat * Mathf.PI));
-                float swell = Mathf.Lerp(0.1f, 0.45f, p);
-                float side = Mathf.Floor(beat) % 2f == 0f ? 1f : -1f;
-                victim.transform.SetPositionAndRotation(
-                    victimSpot + Vector3.up * (hop * Mathf.Lerp(0.35f, 0.9f, p)),
-                    victimUpright * Quaternion.Euler(-9f * hop, 0f, 11f * hop * side));
-                victimPose.Scale = new Vector3(1f + swell * (0.5f + hop), 1f + swell * (1f - hop) * 0.8f, 1f + swell * hop * 0.5f);
-                victimPose.SetLid(0.12f * hop);
-                driver.transform.SetPositionAndRotation(victimPose.TrunkPosition, victim.transform.rotation);
-            });
-
-            // 6. Explosion: kleines Auto schießt heraus, das große fliegt aus der Arena.
-            landing = LandingSpot();
-            Vector3 takeOff = victimPose.TrunkPosition;
-            Quaternion landingTurn = Quaternion.LookRotation(FlatForward(victim.transform));
-            Explode();
-            yield return Animate(flightTime, p =>
-            {
-                driver.transform.position = Vector3.Lerp(takeOff, landing, p) + Vector3.up * (7f * 4f * p * (1f - p));
-                driver.transform.rotation = landingTurn * Quaternion.Euler(-720f * p, 0f, 0f);
-                driverPose.Scale = Vector3.one * Mathf.Lerp(smallSize, 1f, Overshoot(Mathf.Clamp01(p * 1.6f)));
-            });
-
-            PutDriverDown();
-            sounds.Play(Sfx.Land);
-            view.Shake(0.35f);
-            yield return Animate(0.22f, p =>
-            {
-                float squash = Mathf.Sin(p * Mathf.PI) * 0.3f;
-                driverPose.Scale = new Vector3(1f + squash, 1f - squash, 1f + squash);
+                float hop = Mathf.Abs(Mathf.Sin(p * 2f * Mathf.PI));
+                driverPose.Set(hop * 1.3f, 360f * Mathf.SmoothStep(0f, 1f, p), 0.22f * (1f - hop) * Mathf.Sin(p * Mathf.PI));
             });
             Finish();
         }
 
-        void Explode()
+        /// <summary>Verteilt die Teile als Kranz um den Knall, aufrecht zur Kamera, damit sie die Gesichter nicht verdecken.</summary>
+        void Scatter(ParticleSystem system, int count, Vector3 center, Vector3 push)
         {
-            HasExploded = true;
-            Vector3 center = victimPose.TrunkPosition;
-            confetti.transform.position = center;
-            confetti.Play();
-            sounds.Play(Sfx.Explosion);
-            view.EndCloseUp();
-            view.Shake(1f);
-
-            victimPose.Scale = Vector3.one;
-            victimPose.SetLid(1.7f);
-            Vector3 outward = victim.transform.position;
-            outward.y = 0f;
-            if (outward.sqrMagnitude < 1f) outward = FlatForward(victim.transform);
-            victim.LaunchAway(outward.normalized * launchSpeed.x + Vector3.up * launchSpeed.y);
-        }
-
-        void PutDriverDown()
-        {
-            Vector3 heading = FlatForward(driver.transform);
-            driver.SetFrozen(false);
-            driver.ResetTo(landing + Vector3.up * 0.05f, Quaternion.LookRotation(heading));
-            driverPose.Restore();
-        }
-
-        /// <summary>In der freien Mitte zwischen den Prellböcken.</summary>
-        Vector3 LandingSpot()
-        {
-            Vector3 spot = victim.transform.position;
-            spot.y = 0f;
-            return Vector3.ClampMagnitude(spot, 3.5f * arena.Size);
+            for (int i = 0; i < count; i++)
+            {
+                float angle = UnityEngine.Random.Range(-0.1f, 1.1f) * Mathf.PI;
+                Vector3 away = push * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle) + view.CloseUpDirection * UnityEngine.Random.Range(-0.35f, 0.5f);
+                var bit = new ParticleSystem.EmitParams
+                {
+                    position = center + away * UnityEngine.Random.Range(1.3f, 3.6f),
+                    velocity = away * UnityEngine.Random.Range(6f, 20f)
+                };
+                system.Emit(bit, 1);
+            }
         }
 
         /// <summary>Ruft <paramref name="step"/> jedes Bild mit dem Fortschritt 0 bis 1 auf, am Ende sicher mit 1.</summary>
@@ -233,14 +162,6 @@ namespace Trunkd
             }
             step(1f);
         }
-
-        static Vector3 FlatForward(Transform car)
-        {
-            Vector3 forward = Vector3.ProjectOnPlane(car.forward, Vector3.up);
-            return forward.sqrMagnitude > 0.01f ? forward.normalized : Vector3.forward;
-        }
-
-        static float Smooth(float p) => Mathf.SmoothStep(0f, 1f, p);
 
         /// <summary>Schießt kurz übers Ziel hinaus und federt zurück.</summary>
         static float Overshoot(float p)

@@ -2,30 +2,23 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Verformt das Auto für die Treffer-Szene: Größe, Quetschung und Kofferraumklappe. Rührt keine Physik an.</summary>
+    /// <summary>Bewegt nur das Aussehen des Autos für den Freudentanz: Größe, Hüpfhöhe und Drehung. Rührt keine Physik an.</summary>
     public sealed class CarPose : MonoBehaviour
     {
         [SerializeField] Transform visual;
-        [SerializeField] Transform lid;
-        [Tooltip("Ort im Kofferraum, an dem das kleine Auto landet.")]
-        [SerializeField] Transform trunkSpot;
-        [SerializeField] float openAngle = 68f;
 
-        public Vector3 TrunkPosition => trunkSpot.position;
+        public Vector3 Scale => visual.localScale;
 
-        public Vector3 Scale
+        /// <param name="height">Meter über der Straße</param>
+        /// <param name="turn">Drehung um die Hochachse in Grad</param>
+        /// <param name="squash">0 = normal, 0,3 = 30 % platter und breiter</param>
+        public void Set(float height, float turn, float squash)
         {
-            get => visual.localScale;
-            set => visual.localScale = value;
+            visual.localPosition = Vector3.up * height;
+            visual.localRotation = Quaternion.Euler(0f, turn, 0f);
+            visual.localScale = new Vector3(1f + squash * 0.5f, 1f - squash, 1f + squash * 0.5f);
         }
 
-        /// <param name="open">0 = zu, 1 = normal offen, darüber = aufgesprengt</param>
-        public void SetLid(float open) => lid.localRotation = Quaternion.Euler(openAngle * open, 0f, 0f);
-
-        public void Restore()
-        {
-            Scale = Vector3.one;
-            SetLid(1f);
-        }
+        public void Restore() => Set(0f, 0f, 0f);
     }
 }

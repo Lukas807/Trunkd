@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Pilz am Boden, der Autos wegschleudert. Verhindert, dass jemand seinen Kofferraum daran parkt.</summary>
+    /// <summary>Stapelturm auf dem Teppich, der Autos wegschleudert. Verhindert, dass jemand seine Seite daran versteckt.</summary>
     public sealed class Bumper : MonoBehaviour
     {
         [Tooltip("Tempo in m/s, mit dem ein Auto weggeschleudert wird.")]

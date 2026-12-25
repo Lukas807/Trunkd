@@ -14,9 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Trunkd.Runtime::Trunkd.MatchRules
   winnerRule: 0
   roundsToWin: 3
-  minHitSpeed: 5
-  maxHitAngle: 60
-  tieWindow: 0.15
+  minHitSpeed: 8.5
+  solidHitSpeed: 5
+  maxHitAngle: 50
+  tieWindow: 0.08
   respawnDelay: 1.5
   protectionTime: 1.5
   introTime: 3

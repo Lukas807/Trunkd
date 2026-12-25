@@ -24,6 +24,8 @@ Versionen: Unity 6000.7.0f1, `com.unity.netcode.gameobjects` 3.3.1, `com.unity.s
 
 ## Geprüft mit zwei verbundenen Instanzen über Relay
 
-Erstellen, falscher Code, Beitritt, Treffer durch den Gast, ganzes Match, Überspringen und Revanche durch den Gast, Verlassen auf beiden Seiten, Leitungsausfall, erneutes Verbinden. Gemessen mit zusätzlich 40 ms Verzögerung, 10 ms Schwankung und 2 % Paketverlust beim Gast: im Mittel 4 bis 21 cm Abweichung bei bis zu 17 m/s, nach Zusammenstößen kurz bis 1,1 m.
+Version 1.0: Erstellen, falscher Code, Beitritt, Treffer durch den Gast, ganzes Match, Überspringen und Revanche durch den Gast, Verlassen auf beiden Seiten, Leitungsausfall, erneutes Verbinden. Gemessen mit zusätzlich 40 ms Verzögerung, 10 ms Schwankung und 2 % Paketverlust beim Gast: im Mittel 4 bis 21 cm Abweichung bei bis zu 17 m/s, nach Zusammenstößen kurz bis 1,1 m.
+
+Version 2 der Regeln (Spielzimmer): Erstellen, Beitritt und ein Volltreffer durch den Gast erneut geprüft, Stand und Treffer waren auf beiden Seiten gleich.
 
 Zum Testen in Unity: Window > Multiplayer > Multiplayer Play Mode, zweiten Spieler aktivieren.

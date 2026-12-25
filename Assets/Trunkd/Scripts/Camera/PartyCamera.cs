@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Trunkd
 {
@@ -16,13 +17,16 @@ namespace Trunkd
         [Tooltip("0 = Kamera folgt nur den Autos, 1 = Kamera bleibt auf der Arenamitte.")]
         [Range(0f, 1f)] [SerializeField] float centerPull = 0.25f;
         [Tooltip("Freier Rand um die Autos in Metern.")]
-        [SerializeField] float padding = 4f;
-        [SerializeField] float minDistance = 24f;
+        [SerializeField] float padding = 3.2f;
+        [SerializeField] float minDistance = 18f;
         [SerializeField] float moveSmoothing = 0.22f;
         [SerializeField] float zoomSmoothing = 0.45f;
 
         [Header("Treffer-Moment")]
-        [SerializeField] float closeUpSmoothing = 0.16f;
+        [Tooltip("Blick in der Nahaufnahme so viele Grad nach unten.")]
+        [SerializeField] float closeUpPitch = 11f;
+        [Tooltip("Zusätzlicher Bildlook der Nahaufnahme, z. B. unscharfer Hintergrund.")]
+        [SerializeField] Volume closeUpLook;
         [Tooltip("Stärkstes Wackeln in Metern und Grad.")]
         [SerializeField] float shakeOffset = 0.9f;
         [SerializeField] float shakeAngle = 3f;
@@ -38,13 +42,15 @@ namespace Trunkd
         float distance;
         float distanceVelocity;
         Quaternion viewAngle;
-        Transform closeUpA;
-        Transform closeUpB;
+        Vector3 closeUpPoint;
+        Quaternion closeUpAngle;
         float closeUpDistance;
+        float closeUpTime;
         float shake;
-        float returnTime;
 
-        bool IsCloseUp => closeUpA != null;
+        public bool IsCloseUp { get; private set; }
+        /// <summary>Waagerechte Blickrichtung der letzten Nahaufnahme.</summary>
+        public Vector3 CloseUpDirection { get; private set; }
 
         void Awake()
         {
@@ -52,29 +58,44 @@ namespace Trunkd
             viewAngle = transform.rotation;
         }
 
-        /// <summary>Fährt an zwei Autos heran, bis <see cref="EndCloseUp"/> aufgerufen wird.</summary>
-        public void StartCloseUp(Transform a, Transform b, float distanceToCars)
+        /// <summary>
+        /// Schneidet auf eine flache Nahaufnahme quer zur Stoßrichtung um, bis <see cref="EndCloseUp"/> aufgerufen wird.
+        /// Von den beiden Seiten nimmt sie die zur Arenamitte hin, damit keine Klötze davorstehen.
+        /// </summary>
+        public void StartCloseUp(Vector3 point, Vector3 pushDirection, float distanceToPoint)
         {
-            closeUpA = a;
-            closeUpB = b;
-            closeUpDistance = distanceToCars;
+            Vector3 direction = Vector3.Cross(Vector3.up, pushDirection).normalized;
+            if (Vector3.Dot(direction, point - arenaCenter) < 0f) direction = -direction;
+            CloseUpDirection = direction;
+            closeUpAngle = Quaternion.LookRotation(direction) * Quaternion.Euler(closeUpPitch, 0f, 0f);
+            closeUpPoint = point;
+            closeUpDistance = distanceToPoint;
+            closeUpTime = 0f;
+            IsCloseUp = true;
+            closeUpLook.weight = 1f;
         }
 
+        /// <summary>Schneidet zurück auf die ganze Arena.</summary>
         public void EndCloseUp()
         {
             if (!IsCloseUp) return;
-            closeUpA = closeUpB = null;
-            returnTime = 1.2f;
+            IsCloseUp = false;
+            closeUpLook.weight = 0f;
+            SnapToCars();
         }
 
         /// <param name="strength">0 bis 1. Mehrere Stöße addieren sich bis 1.</param>
         public void Shake(float strength) => shake = Mathf.Min(1f, shake + strength);
 
-        void Start()
+        void Start() => SnapToCars();
+
+        void SnapToCars()
         {
             focus = DesiredFocus();
             distance = Mathf.Max(minDistance, RequiredDistance(focus, padding));
-            Apply();
+            focusVelocity = Vector3.zero;
+            distanceVelocity = 0f;
+            Apply(viewAngle, focus, distance);
         }
 
         void LateUpdate()
@@ -84,40 +105,36 @@ namespace Trunkd
             if (dt <= 0f) return;
 
             shake = Mathf.Max(0f, shake - shakeFade * dt);
-            float smoothing = IsCloseUp ? closeUpSmoothing : moveSmoothing;
-            focus = Vector3.SmoothDamp(focus, DesiredFocus(), ref focusVelocity, smoothing, Mathf.Infinity, dt);
+            if (IsCloseUp)
+            {
+                // Langsam weiter heranfahren hält die Zeitlupe lebendig.
+                closeUpTime += dt;
+                Apply(closeUpAngle, closeUpPoint, closeUpDistance * (1f + 0.35f * Mathf.Exp(-closeUpTime * 9f) - 0.06f * closeUpTime));
+                return;
+            }
 
-            float wanted = IsCloseUp ? closeUpDistance : Mathf.Max(minDistance, RequiredDistance(focus, padding));
-            distance = Mathf.SmoothDamp(distance, wanted, ref distanceVelocity,
-                IsCloseUp ? closeUpSmoothing : zoomSmoothing, Mathf.Infinity, dt);
+            focus = Vector3.SmoothDamp(focus, DesiredFocus(), ref focusVelocity, moveSmoothing, Mathf.Infinity, dt);
+            float wanted = Mathf.Max(minDistance, RequiredDistance(focus, padding));
+            distance = Mathf.SmoothDamp(distance, wanted, ref distanceVelocity, zoomSmoothing, Mathf.Infinity, dt);
             // Notbremse: Die Glättung darf nie dazu führen, dass ein Auto aus dem Bild rutscht.
-            if (!IsCloseUp && !IsReturning(dt)) distance = Mathf.Max(distance, RequiredDistance(focus, HardPadding));
-            Apply();
+            distance = Mathf.Max(distance, RequiredDistance(focus, HardPadding));
+            Apply(viewAngle, focus, distance);
         }
 
-        /// <summary>Nach einer Nahaufnahme kurz ohne Notbremse zurückfahren, sonst springt das Bild.</summary>
-        bool IsReturning(float dt)
-        {
-            returnTime = Mathf.Max(0f, returnTime - dt);
-            return returnTime > 0f;
-        }
-
-        void Apply()
+        void Apply(Quaternion angle, Vector3 point, float away)
         {
             float strength = shake * shake;
             float time = Time.unscaledTime * ShakeSpeed;
             var wobble = new Vector3(Wobble(time, 0f), Wobble(time, 10f), Wobble(time, 20f)) * strength;
-            transform.rotation = viewAngle * Quaternion.Euler(wobble.x * shakeAngle, wobble.y * shakeAngle, wobble.z * shakeAngle);
-            transform.position = focus - viewAngle * Vector3.forward * distance
-                                 + viewAngle * new Vector3(wobble.y, wobble.x, 0f) * shakeOffset;
+            transform.rotation = angle * Quaternion.Euler(wobble.x * shakeAngle, wobble.y * shakeAngle, wobble.z * shakeAngle);
+            transform.position = point - angle * Vector3.forward * away
+                                 + angle * new Vector3(wobble.y, wobble.x, 0f) * shakeOffset;
         }
 
         static float Wobble(float time, float seed) => Mathf.PerlinNoise(time, seed) * 2f - 1f;
 
         Vector3 DesiredFocus()
         {
-            if (IsCloseUp) return (closeUpA.position + closeUpB.position) * 0.5f + Vector3.up;
-
             Vector3 sum = Vector3.zero;
             foreach (Transform target in targets) sum += Tracked(target);
             return Vector3.Lerp(sum / targets.Length, arenaCenter, centerPull);

@@ -5,7 +5,7 @@ namespace Trunkd
     public enum WinnerRule
     {
         [InspectorName("Fahrer gewinnt (wer rammt)")] DriverWins,
-        [InspectorName("Kofferraum-Besitzer gewinnt (wer gerammt wird)")] TrunkOwnerWins
+        [InspectorName("Gerammter gewinnt")] VictimWins
     }
 
     /// <summary>Alle Spielregeln an einer Stelle.</summary>
@@ -13,20 +13,22 @@ namespace Trunkd
     public sealed class MatchRules : ScriptableObject
     {
         [Header("Sieg")]
-        [Tooltip("Wer bekommt den Punkt, wenn ein Auto das andere hinten an der Seite rammt?")]
+        [Tooltip("Wer bekommt den Punkt, wenn ein Auto einen Volltreffer landet?")]
         public WinnerRule winnerRule = WinnerRule.DriverWins;
         [Tooltip("So viele gewonnene Runden entscheiden das Match. 3 = Best of 5.")]
         [Min(1)] public int roundsToWin = 3;
 
         [Header("Treffer")]
-        [Tooltip("Mindesttempo in m/s, mit dem das Auto auftreffen muss.")]
-        [Min(0f)] public float minHitSpeed = 5f;
+        [Tooltip("Volltreffer: So viele m/s müssen in die Seite hineingehen. Höchsttempo ist 15.")]
+        [Min(0f)] public float minHitSpeed = 8.5f;
+        [Tooltip("Ab diesem Aufpralltempo ist ein Rempler satt, darunter nur gestreift.")]
+        [Min(0f)] public float solidHitSpeed = 5f;
         [Tooltip("So viele Grad darf der Aufprall von genau seitlich abweichen. 0 = exakt im rechten Winkel, höher = leichter.")]
-        [Range(5f, 90f)] public float maxHitAngle = 60f;
+        [Range(5f, 90f)] public float maxHitAngle = 50f;
         [Tooltip("An: Auch rückwärts mit dem Heck gerammt zählt. Aus: nur mit der Front.")]
         public bool reverseHitsCount = true;
         [Tooltip("Treffen beide innerhalb dieser Sekunden, wird die Runde wiederholt.")]
-        [Min(0f)] public float tieWindow = 0.15f;
+        [Min(0f)] public float tieWindow = 0.08f;
 
         [Header("Falls ein Auto doch hinter die Bande gerät")]
         [Tooltip("Nach so vielen Sekunden kommt es zurück.")]

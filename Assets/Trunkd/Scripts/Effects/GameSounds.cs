@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    public enum Sfx { Bump, Boing, Crash, Pop, Suck, Slam, Thump, Explosion, Land, Beep, Go, Point, Victory, Cheer }
+    public enum Sfx { Graze, Thud, Crash, Blocks, Boing, Fly, Beep, Go, Point, Victory, Cheer, Select, Confirm }
 
-    /// <summary>Spielt alle Geräusche ab und hängt sich dafür an Rempler, Prellböcke, Bande und den Rundenablauf.</summary>
+    /// <summary>Spielt alle einmaligen Geräusche und hängt sich dafür an Rempler, Stapeltürme, Klötze und den Rundenablauf.</summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class GameSounds : MonoBehaviour
     {
@@ -13,27 +13,26 @@ namespace Trunkd
         [SerializeField] AudioClip[] clips;
         [Range(0f, 1f)] [SerializeField] float volume = 0.8f;
         [SerializeField] RoundManager match;
-        [SerializeField] CarController[] cars;
+        [SerializeField] HitDetector hits;
         [SerializeField] Bumper[] bumpers;
         [SerializeField] ArenaWall wall;
 
         AudioSource source;
         RoundPhase lastPhase;
         int lastCount;
-        bool wasExploding;
 
         void Awake() => source = GetComponent<AudioSource>();
 
         void OnEnable()
         {
-            foreach (CarController car in cars) car.Bumped += OnBumped;
+            hits.Impacted += OnImpact;
             foreach (Bumper bumper in bumpers) bumper.Popped += OnBumperPopped;
             wall.Hit += OnWallHit;
         }
 
         void OnDisable()
         {
-            foreach (CarController car in cars) car.Bumped -= OnBumped;
+            hits.Impacted -= OnImpact;
             foreach (Bumper bumper in bumpers) bumper.Popped -= OnBumperPopped;
             wall.Hit -= OnWallHit;
         }
@@ -46,32 +45,38 @@ namespace Trunkd
 
         public void StopAll() => source.Stop();
 
-        void OnBumped(float speed) =>
-            Play(Sfx.Bump, Mathf.InverseLerp(0f, 14f, speed), UnityEngine.Random.Range(0.9f, 1.15f));
+        void OnImpact(Impact impact)
+        {
+            float force = Mathf.InverseLerp(0f, 18f, impact.Speed);
+            if (impact.Grade == HitGrade.Graze) Play(Sfx.Graze, 0.55f, Vary(1f));
+            else Play(Sfx.Thud, Mathf.Lerp(0.6f, 1f, force), Vary(Mathf.Lerp(1.15f, 0.9f, force)));
+        }
 
-        void OnBumperPopped() => Play(Sfx.Boing, 0.8f, UnityEngine.Random.Range(0.92f, 1.1f));
+        void OnBumperPopped() => Play(Sfx.Boing, 0.9f, Vary(1f));
 
-        void OnWallHit(float speed) =>
-            Play(Sfx.Bump, 0.7f * Mathf.InverseLerp(0f, 15f, speed), UnityEngine.Random.Range(0.65f, 0.8f));
+        void OnWallHit(Vector3 _, float speed) => Play(Sfx.Blocks, Mathf.Lerp(0.5f, 1f, speed / 15f), Vary(1f));
+
+        static float Vary(float pitch) => pitch * UnityEngine.Random.Range(0.92f, 1.09f);
 
         void Update()
         {
-            PlayCountdown();
-            if (match.IsExploding && !wasExploding) Play(Sfx.Cheer, 0.8f);
-            wasExploding = match.IsExploding;
-        }
-
-        void PlayCountdown()
-        {
             int count = match.CountdownNumber;
-            if (count != lastCount && count > 0) Play(Sfx.Beep);
+            if (count != lastCount && count > 0) Play(Sfx.Beep, 0.9f, 1f + 0.12f * (3 - count));
             lastCount = count;
 
             if (match.Phase == lastPhase) return;
             lastPhase = match.Phase;
-            if (lastPhase == RoundPhase.Playing) Play(Sfx.Go);
-            else if (lastPhase == RoundPhase.RoundOver && match.RoundWinner >= 0) Play(Sfx.Point);
-            else if (lastPhase == RoundPhase.MatchOver) Play(Sfx.Victory);
+            if (lastPhase == RoundPhase.Playing) Play(Sfx.Go, 0.7f);
+            else if (lastPhase == RoundPhase.RoundOver && match.RoundWinner >= 0)
+            {
+                Play(Sfx.Point);
+                Play(Sfx.Cheer, 0.45f);
+            }
+            else if (lastPhase == RoundPhase.MatchOver)
+            {
+                Play(Sfx.Victory);
+                Play(Sfx.Cheer, 0.7f);
+            }
         }
     }
 }

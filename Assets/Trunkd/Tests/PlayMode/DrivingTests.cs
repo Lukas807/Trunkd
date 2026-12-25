@@ -37,6 +37,36 @@ namespace Trunkd.Tests
             Assert.Greater(one.ForwardSpeed, one.Tuning.maxSpeed * 0.9f);
         }
 
+        /// <summary>Quietschen, Qualm und Spuren hängen alle an SkidEffects.Intensity.</summary>
+        [UnityTest]
+        public IEnumerator SharpCurves_SquealAndLeaveMarks_StraightDrivingDoesNot()
+        {
+            var skid = one.GetComponent<SkidEffects>();
+            Mesh marks = Object.FindAnyObjectByType<SkidMarks>().GetComponent<MeshFilter>().sharedMesh;
+            ParticleSystem smoke = one.transform.Find("Visual/Skid Smoke").GetComponent<ParticleSystem>();
+            one.ResetTo(new Vector3(0f, 0.05f, -11f), Quaternion.identity);
+            Time.timeScale = 1f;
+            one.SetInput(1f, 0f);
+            yield return Seconds(0.75f);
+            float straight = skid.Intensity;
+
+            float curve = 0f;
+            int puffs = 0;
+            one.SetInput(1f, 1f);
+            for (float t = 0f; t < 0.8f; t += Time.deltaTime)
+            {
+                yield return null;
+                curve = Mathf.Max(curve, skid.Intensity);
+                puffs = Mathf.Max(puffs, smoke.particleCount);
+            }
+            int visible = System.Array.FindAll(marks.colors, c => c.a > 0.2f).Length / 4;
+            Debug.Log($"[Messung] Rutschen geradeaus {straight:F2}, scharfe Kurve {curve:F2}, {puffs} Wölkchen, {visible} Spurstücke");
+            Assert.Less(straight, 0.05f);
+            Assert.Greater(curve, 0.5f);
+            Assert.Greater(puffs, 5);
+            Assert.Greater(visible, 10);
+        }
+
         [UnityTest]
         public IEnumerator FullSteer_TurnsAroundInUnderOneAndAHalfSeconds_AndSlides()
         {
@@ -108,7 +138,7 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator NobodyEscapesTheStadium([Values(0f, 5.6f, 40f, 75f)] float angle, [Values(false, true)] bool backwards)
+        public IEnumerator NobodyEscapesTheArena([Values(0f, 5.6f, 40f, 75f)] float angle, [Values(false, true)] bool backwards)
         {
             // Mit Vollgas aus der Mitte gegen die Bande, dabei leicht lenken, damit das Auto auch daran entlangrutscht.
             one.ResetTo(new Vector3(0f, 0.05f, 0f), Quaternion.Euler(0f, angle, 0f));

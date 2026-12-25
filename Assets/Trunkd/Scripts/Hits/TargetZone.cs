@@ -2,37 +2,41 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Legt am Auto fest, wo die Trefferfläche ist (beide Seiten hinten) und womit es selbst treffen kann (Front und Heck).</summary>
+    /// <summary>Legt am Auto fest, was als Seite gilt (dort kann es getroffen werden) und was als Front und Heck (damit trifft es).</summary>
     public sealed class TargetZone : MonoBehaviour
     {
-        [Tooltip("Alles hinter dieser Stelle gehört zum hinteren Bereich. 0 = Fahrzeugmitte, Heck liegt bei -1,8.")]
-        [SerializeField] float rearStartsAt = -0.4f;
-        [Tooltip("So weit von der Längsachse entfernt muss die Berührung liegen, damit sie als Seite zählt.")]
-        [SerializeField] float sideStartsAt = 0.55f;
-        [Tooltip("Alles vor dieser Stelle gilt als Front. Die runde Nase endet bei 1,63.")]
-        [SerializeField] float frontStartsAt = 0.8f;
-        [Tooltip("Alles hinter dieser Stelle gilt als Heck. Das Ende liegt bei -1,8.")]
-        [SerializeField] float tailStartsAt = -1.4f;
+        [Tooltip("So weit reicht die Seite von der Fahrzeugmitte nach vorn und hinten. Nase und Heck liegen bei 1,65.")]
+        [SerializeField] float sideHalfLength = 1.3f;
+        [SerializeField] float halfWidth = 1.25f;
+        [Tooltip("Alles, was weiter als das vor oder hinter der Mitte liegt, kann den Gegner treffen.")]
+        [SerializeField] float endStartsAt = 0.8f;
 
-        public bool IsFront(Vector3 worldPoint) => transform.InverseTransformPoint(worldPoint).z >= frontStartsAt;
-        public bool IsTail(Vector3 worldPoint) => transform.InverseTransformPoint(worldPoint).z <= tailStartsAt;
+        public bool IsFront(Vector3 worldPoint) => transform.InverseTransformPoint(worldPoint).z >= endStartsAt;
+        public bool IsTail(Vector3 worldPoint) => transform.InverseTransformPoint(worldPoint).z <= -endStartsAt;
 
+        /// <summary>
+        /// Zielt ein Auto, das von <paramref name="from"/> aus in diese Richtung fährt, mit seiner Mitte auf die Seite?
+        /// Es zählt die Mitte und nicht die erste Berührung: Bei schrägen Treffern berühren sich fast immer zuerst die Ecken.
+        /// </summary>
         /// <param name="inward">Richtung von der getroffenen Seite ins Auto hinein.</param>
-        public bool IsRearSide(Vector3 worldPoint, out Vector3 inward)
+        public bool IsAimedAtSide(Vector3 from, Vector3 velocity, out Vector3 inward)
         {
-            Vector3 local = transform.InverseTransformPoint(worldPoint);
-            inward = local.x > 0f ? -transform.right : transform.right;
-            return local.z <= rearStartsAt && Mathf.Abs(local.x) >= sideStartsAt;
+            Vector3 start = transform.InverseTransformPoint(from);
+            Vector3 heading = transform.InverseTransformDirection(velocity);
+            float side = heading.x > 0f ? -1f : 1f;
+            inward = transform.right * -side;
+            if (Mathf.Abs(heading.x) < 0.01f || start.x * side < halfWidth) return false;
+
+            float time = (halfWidth * side - start.x) / heading.x;
+            return Mathf.Abs(start.z + heading.z * time) <= sideHalfLength;
         }
 
         void OnDrawGizmosSelected()
         {
-            const float tail = -1.85f;
             Gizmos.matrix = transform.localToWorldMatrix;
-            Gizmos.color = Palette.Target;
-            var size = new Vector3(0.5f, 1f, rearStartsAt - tail);
+            Gizmos.color = Palette.Star;
             foreach (float side in new[] { -1f, 1f })
-                Gizmos.DrawWireCube(new Vector3(side * 0.9f, 0.7f, (rearStartsAt + tail) * 0.5f), size);
+                Gizmos.DrawWireCube(new Vector3(side * halfWidth, 0.4f, 0f), new Vector3(0.4f, 0.6f, sideHalfLength * 2f));
         }
     }
 }

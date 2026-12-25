@@ -10,18 +10,27 @@ namespace Trunkd
         const float GoMessageTime = 0.7f;
         static readonly string[] PlayerClasses = { "player-one", "player-two" };
 
+        const long CalloutMilliseconds = 650;
+
         [SerializeField] RoundManager match;
+        [SerializeField] HitDetector hits;
+        [SerializeField] Camera view;
 
         PanelRenderer panel;
         VisualElement[] pips;
         VisualElement intro;
         VisualElement[] cards;
         Label[] chipNames;
+        Label[] chipNotes;
         Label goal;
         Label timer;
         Label banner;
         Label subline;
+        Label callout;
+        IVisualElementScheduledItem calloutEnd;
+        VisualElement flash;
         VisualElement skipHint;
+        VisualElement topRow;
         string shownBanner;
 
         public VisualElement Root { get; private set; }
@@ -30,9 +39,14 @@ namespace Trunkd
         {
             panel = GetComponent<PanelRenderer>();
             panel.RegisterUIReloadCallback(OnReload);
+            hits.Impacted += OnImpact;
         }
 
-        void OnDisable() => panel.UnregisterUIReloadCallback(OnReload);
+        void OnDisable()
+        {
+            panel.UnregisterUIReloadCallback(OnReload);
+            hits.Impacted -= OnImpact;
+        }
 
         void OnReload(PanelRenderer _, VisualElement root, int version)
         {
@@ -41,11 +55,16 @@ namespace Trunkd
             intro = root.Q("intro");
             cards = new[] { root.Q("card-one"), root.Q("card-two") };
             chipNames = new[] { root.Q<Label>("name-one"), root.Q<Label>("name-two") };
+            chipNotes = new[] { root.Q<Label>("note-one"), root.Q<Label>("note-two") };
             goal = root.Q<Label>("goal");
             timer = root.Q<Label>("timer");
             banner = root.Q<Label>("banner");
             subline = root.Q<Label>("subline");
+            callout = root.Q<Label>("callout");
+            calloutEnd = null;
+            flash = root.Q("flash");
             skipHint = root.Q("skip-hint");
+            topRow = root.Q(className: "top");
             shownBanner = null;
         }
 
@@ -58,6 +77,10 @@ namespace Trunkd
             ShowTimer();
             ShowIntro();
             ShowMessage();
+            banner.EnableInClassList("banner--hit", match.Phase == RoundPhase.HitMoment);
+            if (match.Phase != RoundPhase.Playing) callout.AddToClassList("callout--gone");
+            // Die Nahaufnahme gehört ganz den beiden Fahrern.
+            topRow.EnableInClassList("hidden", match.Phase == RoundPhase.HitMoment);
             skipHint.EnableInClassList("hidden", match.Phase != RoundPhase.HitMoment);
         }
 
@@ -79,9 +102,9 @@ namespace Trunkd
             int me = match.Role switch { MatchRole.Host => 0, MatchRole.Guest => 1, _ => -1 };
             for (int player = 0; player < chipNames.Length; player++)
             {
-                string name = $"SPIELER {player + 1}";
-                chipNames[player].text = player == me ? name + " (DU)" : name;
-                cards[player].Q<Label>(className: "card__name").text = player == me ? "DAS BIST DU" : name;
+                chipNames[player].text = Drivers.NameOf(player);
+                chipNotes[player].text = player == me ? "das bist du" : match.IsOnline ? "online" : $"Spieler {player + 1}";
+                cards[player].Q<Label>(className: "card__name").text = player == me ? Drivers.NameOf(player) + " (du)" : Drivers.NameOf(player);
                 cards[player].Q<Label>(className: "card__keys").text =
                     player == me ? "W A S D" : match.IsOnline ? "online" : player == 0 ? "W A S D" : "Pfeiltasten";
             }
@@ -98,8 +121,8 @@ namespace Trunkd
         {
             intro.EnableInClassList("hidden", !match.IsIntro);
             goal.text = match.Rules.winnerRule == WinnerRule.DriverWins
-                ? "Ramm den Gegner hinten in die gelbe Seite!"
-                : "Lass dich hinten in die gelbe Seite rammen!";
+                ? "Mit Vollgas in die Seite des Gegners!"
+                : "Lass dich mit Vollgas in die Seite rammen!";
         }
 
         void ShowMessage()
@@ -116,19 +139,43 @@ namespace Trunkd
                     Show(match.RoundTime < GoMessageTime ? "LOS!" : "", "", -1);
                     break;
                 case RoundPhase.HitMoment:
-                    Show(match.IsExploding ? "TRUNK'D!" : "", "", -1);
+                    Show("VOLLTREFFER!", "", -1);
                     break;
                 case RoundPhase.RoundOver when match.RoundWinner < 0:
                     Show("GLEICHZEITIG!", "Die Runde wird wiederholt", -1);
                     break;
                 case RoundPhase.RoundOver:
-                    Show($"SPIELER {match.RoundWinner + 1} PUNKTET!",
+                    Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} PUNKTET!",
                         $"{match.Score.RoundsOf(0)} : {match.Score.RoundsOf(1)}", match.RoundWinner);
                     break;
                 case RoundPhase.MatchOver:
-                    Show($"SPIELER {match.RoundWinner + 1} GEWINNT!", "Revanche?  Enter  oder  Start / A", match.RoundWinner);
+                    Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} GEWINNT!", "Revanche?  Enter  oder  Start / A", match.RoundWinner);
                     break;
             }
+        }
+
+        /// <summary>Kurzes weißes Aufblitzen beim Volltreffer.</summary>
+        void Flash()
+        {
+            flash.AddToClassList("flash--on");
+            flash.schedule.Execute(() => flash.RemoveFromClassList("flash--on")).StartingIn(40);
+        }
+
+        /// <summary>Schreibt unter die Stelle des Remplers, wie gut er war.</summary>
+        void OnImpact(Impact impact)
+        {
+            if (Root == null || impact.Grade == HitGrade.Full) return;
+            callout.text = impact.Grade == HitGrade.Solid ? "SATT!" : "gestreift";
+            callout.EnableInClassList("callout--solid", impact.Grade == HitGrade.Solid);
+            Vector3 place = view.WorldToViewportPoint(impact.Point);
+            callout.style.left = Length.Percent(Mathf.Clamp(place.x, 0.1f, 0.9f) * 100f);
+            callout.style.top = Length.Percent(Mathf.Clamp(1.2f - place.y, 0.2f, 0.9f) * 100f);
+            callout.AddToClassList("callout--pop");
+            callout.RemoveFromClassList("callout--gone");
+            callout.schedule.Execute(() => callout.RemoveFromClassList("callout--pop")).StartingIn(30);
+            calloutEnd?.Pause();
+            calloutEnd = callout.schedule.Execute(() => callout.AddToClassList("callout--gone"));
+            calloutEnd.ExecuteLater(CalloutMilliseconds);
         }
 
         void Show(string message, string detail, int player)
@@ -137,6 +184,7 @@ namespace Trunkd
             if (message == shownBanner) return;
 
             shownBanner = message;
+            if (match.Phase == RoundPhase.HitMoment) Flash();
             banner.text = message;
             for (int i = 0; i < PlayerClasses.Length; i++) banner.EnableInClassList(PlayerClasses[i], i == player);
 

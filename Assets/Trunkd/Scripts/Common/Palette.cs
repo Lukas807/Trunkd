@@ -4,46 +4,58 @@ namespace Trunkd
 {
     /// <summary>
     /// Einzige Farbquelle des Spiels.
-    /// Stil: Autoscooter auf der Abendkirmes – glänzender Lack, Chrom, Gummi, bunte Lichter vor dunklem Himmel.
-    /// Gelb ist für die Trefferfläche reserviert (Seiten hinten), damit man sie sofort erkennt.
+    /// Stil: Aufziehspielzeug im Spielzimmer – glänzendes Plastik, dicker Teppich, warmes Holz und warmes Licht.
     /// </summary>
     public static class Palette
     {
-        public static readonly Color PlayerOne = Hex(0xFF5B3A);
-        public static readonly Color PlayerTwo = Hex(0x1FC8B4);
-        public static readonly Color Target = Hex(0xFFD22E);
-        public static readonly Color TrunkInside = Hex(0x26102E);
+        // Autos und Fahrer
+        public static readonly Color PlayerOne = Hex(0xE3202B);
+        public static readonly Color PlayerTwo = Hex(0x1E88E0);
+        public static readonly Color Dark = Hex(0x1C1A1E);
+        public static readonly Color Cream = Hex(0xF6E6C8);
+        public static readonly Color Light = Hex(0xFFFBEA);
+        public static readonly Color Chrome = Hex(0xD5DAE2);
+        public static readonly Color Gold = Hex(0xE5A21A);
+        public static readonly Color Rubber = Hex(0x242126);
+        public static readonly Color Bull = Hex(0x5A2A18);
+        public static readonly Color BullDark = Hex(0x2C130B);
+        public static readonly Color Snout = Hex(0xF0937F);
+        public static readonly Color Horn = Hex(0xF5E3BE);
+        public static readonly Color Penguin = Hex(0x14193C);
+        public static readonly Color EyeWhite = Hex(0xFFFFFF);
+        public static readonly Color Beak = Hex(0xF77A1E);
+        public static readonly Color Hat = Hex(0xEF4B37);
+        public static readonly Color Wool = Hex(0xEFE0C6);
 
-        public static readonly Color Floor = Hex(0x3E467C);
-        public static readonly Color FloorRing = Hex(0x7C6BD6);
-        public static readonly Color Edge = Hex(0xF6F1E7);
-        public static readonly Color Ground = Hex(0x2F2550);
-        public static readonly Color StandA = Hex(0x43356E);
-        public static readonly Color StandB = Hex(0x4F3F80);
-        public static readonly Color FloorB = Hex(0x475090);
-        public static readonly Color FloorGap = Hex(0x1C1D3A);
-        public static readonly Color Chrome = Hex(0xDCE3F2);
-        public static readonly Color SignBack = Hex(0x7A1450);
-        public static readonly Color BulbOn = Hex(0xFFE0A3);
-        public static readonly Color BulbOff = Hex(0x7A5C4A);
-        public static readonly Color Neon = Hex(0x7DF3FF);
-        public static readonly Color AmbientTop = Hex(0xA79FD8);
-        public static readonly Color Mast = Hex(0x2A2146);
-        public static readonly Color FanOne = Hex(0xD9694F);
-        public static readonly Color FanTwo = Hex(0x3FA79C);
-        public static readonly Color SkinA = Hex(0xF3C9A5);
-        public static readonly Color SkinB = Hex(0xB97A55);
-        public static readonly Color SkinC = Hex(0x7A4B36);
-        public static readonly Color Bumper = Hex(0xE8347F);
+        // Spielzimmer
+        public static readonly Color RugTeal = Hex(0x17636E);
+        public static readonly Color RugOrange = Hex(0xF25E3A);
+        public static readonly Color RugCream = Hex(0xFFDCC4);
+        public static readonly Color Wood = Hex(0xE3AF6C);
+        public static readonly Color ToyRed = Hex(0xE23B3B);
+        public static readonly Color ToyBlue = Hex(0x2D86D9);
+        public static readonly Color ToyGreen = Hex(0x2FA24F);
+        public static readonly Color ToyYellow = Hex(0xF5AE27);
+        public static readonly Color ToyPurple = Hex(0x6E3FB0);
+        public static readonly Color Paper = Hex(0xF7ECD4);
+        public static readonly Color MarbleBlue = Hex(0x4AA6D8);
+        public static readonly Color MarbleGreen = Hex(0x9AB53A);
+        public static readonly Color MarblePink = Hex(0xC25A8E);
+        public static readonly Color Sofa = Hex(0x54308A);
+        public static readonly Color SofaLight = Hex(0x6A3FA6);
+        public static readonly Color Wall = Hex(0x17806F);
 
-        public static readonly Color Tyre = Hex(0x231C33);
-        public static readonly Color Glass = Hex(0xBFEFFF);
-        public static readonly Color Light = Hex(0xFFF6D8);
+        // Treffer
+        public static readonly Color Star = Hex(0xFFB01F);
+        public static readonly Color StarRed = Hex(0xFF6B3D);
+        public static readonly Color BurstOuter = Hex(0xFFA63A);
+        public static readonly Color BurstInner = Hex(0xFFF3D0);
 
-        public static readonly Color Sky = Hex(0x1B1438);
-        public static readonly Color AmbientMid = Hex(0x8A7FC0);
-        public static readonly Color AmbientGround = Hex(0x4B3A6E);
-        public static readonly Color Sun = Hex(0xFFEBD2);
+        // Licht
+        public static readonly Color Sun = Hex(0xFFE9CC);
+        public static readonly Color AmbientTop = Hex(0xD9CBB8);
+        public static readonly Color AmbientMid = Hex(0xC4AC98);
+        public static readonly Color AmbientGround = Hex(0x9C6A4A);
 
         static Color Hex(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
     }

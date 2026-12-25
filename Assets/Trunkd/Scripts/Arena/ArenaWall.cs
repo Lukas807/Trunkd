@@ -14,8 +14,8 @@ namespace Trunkd
 
         float lastHit = float.NegativeInfinity;
 
-        /// <summary>Ein Auto ist mit dem genannten Tempo (m/s) dagegengefahren.</summary>
-        public event Action<float> Hit;
+        /// <summary>Ein Auto ist an dieser Stelle mit dem genannten Tempo (m/s) dagegengefahren.</summary>
+        public event Action<Vector3, float> Hit;
 
         void OnCollisionEnter(Collision collision)
         {
@@ -28,7 +28,7 @@ namespace Trunkd
 
             lastHit = Time.time;
             car.Knock(inward * (speed * bounce));
-            Hit?.Invoke(speed);
+            Hit?.Invoke(car.transform.position - inward * 1.5f, speed);
         }
     }
 }

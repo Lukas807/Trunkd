@@ -54,19 +54,17 @@ namespace Trunkd
         public int CountdownNumber => Phase != RoundPhase.Countdown || IsIntro
             ? 0
             : Mathf.Clamp(Mathf.CeilToInt(CountdownLeft / rules.countdownTime * 3f), 1, 3);
-        /// <summary>Der Kofferraum ist gerade explodiert.</summary>
-        public bool IsExploding => Phase == RoundPhase.HitMoment && hitSequence.HasExploded;
         public float TimeUntilShrink => Mathf.Max(0f, rules.shrinkAfter - RoundTime);
 
         float timeScaleBeforePause;
         float IntroTime => RoundNumber == 1 && Score.RoundsOf(0) + Score.RoundsOf(1) == 0 && !replay ? rules.introTime : 0f;
         bool replay;
 
-        void OnEnable() => hits.Hit += ReportHit;
+        void OnEnable() => hits.Hit += OnHit;
 
         void OnDisable()
         {
-            hits.Hit -= ReportHit;
+            hits.Hit -= OnHit;
             SetPaused(false);
         }
 
@@ -139,7 +137,7 @@ namespace Trunkd
             Phase = phase;
             phaseTime = 0f;
             UpdateDriving();
-            hits.enabled = phase == RoundPhase.Playing && Role != MatchRole.Guest;
+            hits.enabled = phase == RoundPhase.Playing;
         }
 
         void UpdateDriving() => input.DrivingEnabled = Phase == RoundPhase.Playing && !(IsOnline && IsPaused);
@@ -202,6 +200,12 @@ namespace Trunkd
             if (pendingAttacker == Nobody) return;
             pendingTime += Time.deltaTime;
             if (pendingTime > rules.tieWindow) DecideRound(pendingAttacker);
+        }
+
+        /// <summary>Der Gast sieht Rempler sofort, aber nur der Gastgeber entscheidet.</summary>
+        void OnHit(int attacker)
+        {
+            if (Role != MatchRole.Guest) ReportHit(attacker);
         }
 
         /// <summary>Nimmt einen gültigen Treffer an und wartet kurz ab, ob der andere gleichzeitig trifft.</summary>
