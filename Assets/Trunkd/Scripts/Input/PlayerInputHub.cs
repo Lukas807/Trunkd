@@ -21,23 +21,28 @@ namespace Trunkd
         InputAction menuUp;
         InputAction menuDown;
         InputAction[] buttons;
+        readonly Buzz[] buzzes = new Buzz[2];
 
         /// <summary>Aus = beide Autos bekommen weder Gas noch Lenkung, z. B. im Countdown.</summary>
         public bool DrivingEnabled { get; set; } = true;
 
         /// <summary>Online: Beide Tastenhälften und alle Gamepads steuern dasselbe Auto, die Eingaben verteilt OnlineMatch.</summary>
         public bool IsOnline { get; set; }
+        /// <summary>Online: Nummer des eigenen Autos.</summary>
+        public int OnlinePlayer { get; set; }
 
         public DriveInput ReadAnyone()
         {
             if (!DrivingEnabled) return default;
             float throttle = 0f, steer = 0f;
+            bool boost = false;
             foreach (PlayerActions player in players)
             {
                 throttle += player.Throttle.ReadValue<float>();
                 steer += player.Steer.ReadValue<float>();
+                boost |= player.Boost.IsPressed();
             }
-            return new DriveInput(throttle, steer);
+            return new DriveInput(throttle, steer, boost);
         }
 
         /// <summary>Enter, Leertaste oder Start/A auf einem beliebigen Gamepad.</summary>
@@ -46,7 +51,7 @@ namespace Trunkd
         /// <summary>Nur Enter oder A, weil die Leertaste in ein Textfeld gehört.</summary>
         public bool SubmitPressed => submit.WasPressedThisFrame();
 
-        /// <summary>Wie Bestätigen, aber ohne A: Das ist auf dem Gamepad das Gaspedal und würde versehentlich überspringen.</summary>
+        /// <summary>Wie Bestätigen, aber ohne A und Leertaste: Damit fährt man gerade und würde versehentlich überspringen.</summary>
         public bool SkipPressed => skip.WasPressedThisFrame();
 
         /// <summary>Escape oder Start auf einem beliebigen Gamepad.</summary>
@@ -59,14 +64,13 @@ namespace Trunkd
         {
             players = new[]
             {
-                new PlayerActions("Player1", "w", "s", "a", "d"),
-                new PlayerActions("Player2", "upArrow", "downArrow", "leftArrow", "rightArrow")
+                new PlayerActions("Player1", "w", "s", "a", "d", "space"),
+                new PlayerActions("Player2", "upArrow", "downArrow", "leftArrow", "rightArrow", "rightCtrl", "numpad0", "period")
             };
             confirm = Button("Confirm", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
                 "<Gamepad>/start", "<Gamepad>/buttonSouth");
             submit = Button("Submit", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Gamepad>/start", "<Gamepad>/buttonSouth");
-            skip = Button("Skip", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
-                "<Gamepad>/start", "<Gamepad>/buttonNorth");
+            skip = Button("Skip", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Gamepad>/start", "<Gamepad>/buttonNorth");
             pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
             menuUp = Button("MenuUp", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "<Gamepad>/leftStick/up");
             menuDown = Button("MenuDown", "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/dpad/down", "<Gamepad>/leftStick/down");
@@ -94,6 +98,7 @@ namespace Trunkd
             InputSystem.onDeviceChange -= OnDeviceChange;
             foreach (PlayerActions player in players) player.Map.Disable();
             foreach (InputAction button in buttons) button.Disable();
+            InputSystem.ResetHaptics();
         }
 
         void OnDestroy()
@@ -102,13 +107,50 @@ namespace Trunkd
             foreach (InputAction button in buttons) button.Dispose();
         }
 
+        /// <summary>Lässt das Gamepad eines Spielers vibrieren. Online spürt man nur das eigene Auto.</summary>
+        /// <param name="deep">Tiefes Brummen, 0 bis 1</param>
+        /// <param name="fine">Feines Surren, 0 bis 1</param>
+        public void Rumble(int player, float deep, float fine, float seconds)
+        {
+            if (IsOnline && player != OnlinePlayer) return;
+            Buzz buzz = buzzes[player];
+            if (deep + fine < buzz.Deep + buzz.Fine && Time.unscaledTime < buzz.EndsAt) return;
+            buzzes[player] = new Buzz { Deep = deep, Fine = fine, EndsAt = Time.unscaledTime + seconds, IsOn = true };
+            SetMotors(player, deep, fine);
+        }
+
+        void StopFinishedRumbles()
+        {
+            for (int player = 0; player < buzzes.Length; player++)
+            {
+                if (!buzzes[player].IsOn || Time.unscaledTime < buzzes[player].EndsAt && Time.timeScale > 0f) continue;
+                buzzes[player] = default;
+                SetMotors(player, 0f, 0f);
+            }
+        }
+
+        void SetMotors(int player, float deep, float fine)
+        {
+            foreach (Gamepad pad in Gamepad.all)
+                if (IsOnline || seats.DeviceOf(player) == pad.deviceId) pad.SetMotorSpeeds(deep, fine);
+        }
+
+        struct Buzz
+        {
+            public float Deep;
+            public float Fine;
+            public float EndsAt;
+            public bool IsOn;
+        }
+
         void Update()
         {
+            StopFinishedRumbles();
             if (IsOnline) return;
             for (int i = 0; i < cars.Length; i++)
             {
                 if (DrivingEnabled)
-                    cars[i].SetInput(players[i].Throttle.ReadValue<float>(), players[i].Steer.ReadValue<float>());
+                    cars[i].SetInput(players[i].Throttle.ReadValue<float>(), players[i].Steer.ReadValue<float>(), players[i].Boost.IsPressed());
                 else
                     cars[i].SetInput(0f, 0f);
             }
@@ -158,8 +200,9 @@ namespace Trunkd
             public readonly InputActionMap Map;
             public readonly InputAction Throttle;
             public readonly InputAction Steer;
+            public readonly InputAction Boost;
 
-            public PlayerActions(string name, string forward, string back, string left, string right)
+            public PlayerActions(string name, string forward, string back, string left, string right, params string[] boostKeys)
             {
                 Map = new InputActionMap(name);
 
@@ -172,6 +215,11 @@ namespace Trunkd
                 AddAxis(Steer, $"<Keyboard>/{left}", $"<Keyboard>/{right}");
                 AddAxis(Steer, "<Gamepad>/dpad/left", "<Gamepad>/dpad/right");
                 Steer.AddBinding("<Gamepad>/leftStick/x", processors: "axisDeadzone(min=0.15,max=0.95)");
+
+                Boost = Map.AddAction("Boost", InputActionType.Button);
+                foreach (string key in boostKeys) Boost.AddBinding($"<Keyboard>/{key}");
+                Boost.AddBinding("<Gamepad>/rightShoulder");
+                Boost.AddBinding("<Gamepad>/buttonWest");
             }
 
             static void AddAxis(InputAction action, string negative, string positive) =>

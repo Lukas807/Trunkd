@@ -20,10 +20,18 @@ namespace Trunkd
 
         readonly int[] trails = { SkidMarks.None, SkidMarks.None };
         float smokeDue;
+        bool alwaysLeavesTracks;
         float exhaustDue;
 
         /// <summary>0 = rollt sauber, 1 = voller Drift.</summary>
         public float Intensity { get; private set; }
+
+        /// <summary>Passt Staub und Spuren an das Spielfeld an.</summary>
+        public void SetGround(MapLook look)
+        {
+            smoke.GetComponent<ParticleSystemRenderer>().sharedMaterial = look.dust;
+            alwaysLeavesTracks = look.alwaysLeavesTracks;
+        }
 
         void Update()
         {
@@ -31,7 +39,10 @@ namespace Trunkd
             float target = Slide();
             Intensity = Mathf.MoveTowards(Intensity, target, dt * (target > Intensity ? 9f : 5f));
 
-            smokeDue += Intensity * smokePerSecond * dt;
+            // Auch ohne Rutschen wirbelt es: loser Sand, Pfützen und der Schub vom Nitro.
+            float pace = car.IsGrounded && car.enabled ? Mathf.Clamp01(Mathf.Abs(car.ForwardSpeed) / car.Tuning.maxSpeed) : 0f;
+            float stirred = car.Ground.IsLoose || car.Ground.IsWet ? 0.55f * pace : car.IsBoosting ? 0.35f : 0f;
+            smokeDue += Mathf.Max(Intensity, stirred) * smokePerSecond * dt;
             for (; smokeDue >= 1f; smokeDue--)
                 Puff(smoke, contacts[Random.Range(0, contacts.Length)].position, car.Body.linearVelocity * 0.25f);
 
@@ -43,11 +54,17 @@ namespace Trunkd
 
         void LateUpdate()
         {
+            bool rolling = alwaysLeavesTracks && Mathf.Abs(car.ForwardSpeed) > 1f;
+            bool leavesMarks = Intensity > MarkFrom || car.IsBoosting || rolling;
+            float strength = Mathf.Max(Intensity, rolling || car.IsBoosting ? 0.35f : 0f);
             for (int i = 0; i < contacts.Length; i++)
-                trails[i] = Intensity > MarkFrom && car.IsGrounded && car.enabled
-                    ? marks.Add(contacts[i].position, Intensity, trails[i])
+                trails[i] = leavesMarks && car.IsGrounded && car.enabled
+                    ? marks.Add(contacts[i].position, strength, trails[i])
                     : SkidMarks.None;
         }
+
+        /// <summary>Rauchfahne hinter einem weggeflogenen Auto.</summary>
+        public void TrailSmoke() => Puff(smoke, transform.position, Vector3.zero);
 
         float Slide()
         {

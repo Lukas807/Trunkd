@@ -16,6 +16,8 @@ namespace Trunkd
         const float SkipLock = 0.25f;
         /// <summary>So lange darf beim Gast die Treffer-Szene noch zu Ende laufen, wenn der Gastgeber schon fertig ist.</summary>
         const float SequenceGrace = 0.4f;
+        /// <summary>So tief unter der Tischkante gilt ein Auto als heruntergefallen.</summary>
+        const float FallDepth = 2.5f;
 
         [SerializeField] MatchRules rules;
         [SerializeField] CarController[] cars = new CarController[2];
@@ -24,6 +26,10 @@ namespace Trunkd
         [SerializeField] CarRespawner respawner;
         [SerializeField] ArenaShrinker arena;
         [SerializeField] HitSequence hitSequence;
+        [SerializeField] HitStop hitStop;
+        [SerializeField] Maps maps;
+        [SerializeField] KeyField keys;
+        [SerializeField] SkidMarks marks;
 
         float phaseTime;
         int pendingAttacker = Nobody;
@@ -39,6 +45,14 @@ namespace Trunkd
         public bool IsOnline => Role != MatchRole.Local;
         public MatchRules Rules => rules;
         public bool IsPaused { get; private set; }
+        public Maps Maps => maps;
+        /// <summary>Gewähltes Spielfeld. <see cref="Maps.Count"/> bedeutet: jede Runde ein anderes.</summary>
+        public int MapChoice { get; private set; }
+        public bool ChangesMapEveryRound => MapChoice >= maps.Count;
+        /// <summary>Der Verlierer der Runde wurde nicht gerammt, sondern ist heruntergefallen.</summary>
+        public bool WonByFall => RoundWinner >= 0 && attackerOfHit == Nobody;
+        /// <summary>Wer diese Runde gewinnt, gewinnt vielleicht schon das Match.</summary>
+        public bool IsMatchPoint => Mathf.Max(Score.RoundsOf(0), Score.RoundsOf(1)) == rules.roundsToWin - 1;
         /// <summary>Im Treffer-Moment nicht, weil dort Start die Szene überspringt.</summary>
         public bool CanPause => !IsPaused && Phase != RoundPhase.Menu && Phase != RoundPhase.HitMoment;
         public RoundPhase Phase { get; private set; }
@@ -80,6 +94,7 @@ namespace Trunkd
         public void SetPaused(bool paused)
         {
             if (paused == IsPaused) return;
+            hitStop.End();
             IsPaused = paused;
             if (IsOnline)
             {
@@ -89,6 +104,13 @@ namespace Trunkd
             }
             if (paused) timeScaleBeforePause = Time.timeScale;
             Time.timeScale = paused ? 0f : timeScaleBeforePause;
+        }
+
+        /// <summary>Wählt das Spielfeld und zeigt es im Menü gleich als Vorschau.</summary>
+        public void ChooseMap(int choice)
+        {
+            MapChoice = Mathf.Clamp(choice, 0, maps.Count);
+            if (Phase == RoundPhase.Menu && !IsOnline) ResetRound();
         }
 
         public void StartMatch()
@@ -101,6 +123,7 @@ namespace Trunkd
         {
             Role = role;
             input.IsOnline = true;
+            input.OnlinePlayer = role == MatchRole.Host ? 0 : 1;
             StartMatch();
         }
 
@@ -123,11 +146,17 @@ namespace Trunkd
         void ResetRound()
         {
             setup++;
+            hitStop.End();
             attackerOfHit = Nobody;
             RoundTime = 0f;
             RoundWinner = Nobody;
             pendingAttacker = Nobody;
             arena.SetProgress(0f);
+            // Beim Gast bestimmt der Gastgeber das Spielfeld, siehe FollowNewRound.
+            if (Role != MatchRole.Guest) maps.Show(ChangesMapEveryRound ? (RoundNumber - 1) % maps.Count : MapChoice);
+            maps.Current.ResetGround();
+            if (maps.Current.sand != null) marks.Clear();
+            keys.Restore();
             respawner.enabled = Role != MatchRole.Guest;
             respawner.PlaceAtStart();
         }
@@ -177,7 +206,7 @@ namespace Trunkd
         bool WantsToContinue => !IsPaused && (Phase switch
         {
             RoundPhase.HitMoment => phaseTime >= SkipLock && input.SkipPressed,
-            RoundPhase.MatchOver => phaseTime >= RematchLock && input.ConfirmPressed,
+            RoundPhase.MatchOver => phaseTime >= RematchLock && input.SkipPressed,
             _ => false
         });
 
@@ -197,9 +226,25 @@ namespace Trunkd
         void UpdatePlaying()
         {
             AdvanceRound();
-            if (pendingAttacker == Nobody) return;
+            if (pendingAttacker == Nobody)
+            {
+                if (maps.Current.openEdge) NoticeFalls();
+                return;
+            }
             pendingTime += Time.deltaTime;
             if (pendingTime > rules.tieWindow) DecideRound(pendingAttacker);
+        }
+
+        /// <summary>Runter vom Tisch, raus aus der Runde. Fallen beide zusammen, wird wiederholt.</summary>
+        void NoticeFalls()
+        {
+            bool oneFell = cars[0].transform.position.y < -FallDepth, twoFell = cars[1].transform.position.y < -FallDepth;
+            if (oneFell && twoFell) Enter(RoundPhase.RoundOver);
+            else if (oneFell || twoFell)
+            {
+                RoundWinner = oneFell ? 1 : 0;
+                ShowResult();
+            }
         }
 
         /// <summary>Der Gast sieht Rempler sofort, aber nur der Gastgeber entscheidet.</summary>
@@ -252,7 +297,9 @@ namespace Trunkd
             Attacker = (sbyte)attackerOfHit,
             ScoreOne = (byte)Score.RoundsOf(0),
             ScoreTwo = (byte)Score.RoundsOf(1),
-            Replay = replay
+            Replay = replay,
+            Map = (byte)maps.Index,
+            Keys = keys.Mask
         };
 
         /// <summary>Bringt den Gast auf den Stand des Gastgebers. Darf beliebig oft mit demselben Stand kommen.</summary>
@@ -278,6 +325,7 @@ namespace Trunkd
                     // Nur vorwärts, damit Uhr und Countdown nicht zurückspringen.
                     phaseTime = Mathf.Max(phaseTime, host.PhaseTime);
                     RoundTime = Mathf.Max(RoundTime, host.RoundTime);
+                    keys.Follow(host.Keys);
                     break;
             }
         }
@@ -285,6 +333,8 @@ namespace Trunkd
         void FollowNewRound(MatchState host)
         {
             hitSequence.Skip();
+            arena.SetProgress(0f);
+            maps.Show(host.Map);
             Score.Set(host.ScoreOne, host.ScoreTwo);
             RoundNumber = host.RoundNumber;
             replay = host.Replay;

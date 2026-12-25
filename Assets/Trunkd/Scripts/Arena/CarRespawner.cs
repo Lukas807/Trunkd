@@ -10,8 +10,7 @@ namespace Trunkd
     {
         [SerializeField] MatchRules rules;
         [SerializeField] CarController[] cars = new CarController[2];
-        [Tooltip("Mögliche Startplätze. Die ersten beiden gelten zu Rundenbeginn für Spieler 1 und 2.")]
-        [SerializeField] Transform[] spawnPoints;
+        [SerializeField] Maps maps;
         [SerializeField] ArenaShrinker arena;
 
         float[] waiting;
@@ -28,7 +27,8 @@ namespace Trunkd
             for (int i = 0; i < cars.Length; i++)
             {
                 waiting[i] = 0f;
-                Place(cars[i], spawnPoints[i]);
+                Place(cars[i], maps.Current.spawnPoints[i]);
+                cars[i].GetComponent<CarPose>().DropIn(0.12f * i);
                 shields[i].Clear();
             }
         }
@@ -53,8 +53,9 @@ namespace Trunkd
 
         Transform FarthestFrom(Vector3 opponent)
         {
-            Transform best = spawnPoints[0];
-            foreach (Transform point in spawnPoints)
+            Transform[] points = maps.Current.spawnPoints;
+            Transform best = points[0];
+            foreach (Transform point in points)
                 if ((point.position - opponent).sqrMagnitude > (best.position - opponent).sqrMagnitude) best = point;
             return best;
         }

@@ -26,6 +26,22 @@ namespace Trunkd
         [Tooltip("Ab diesem Tempo in m/s lenkt das Auto voll. Darunter dreht es langsamer.")]
         [Min(0.1f)] public float fullSteerSpeed = 4f;
 
+        [Header("Nitro")]
+        [Tooltip("Höchsttempo mit Nitro in m/s, vorwärts und rückwärts.")]
+        [Min(1f)] public float nitroSpeed = 23f;
+        [Tooltip("Beschleunigung mit Nitro in m/s².")]
+        [Min(1f)] public float nitroAcceleration = 80f;
+        [Tooltip("So viele Sekunden hält ein voller Tank.")]
+        [Min(0.1f)] public float nitroDuration = 1.5f;
+        [Tooltip("So viele Sekunden dauert es, bis sich ein leerer Tank von allein füllt.")]
+        [Min(0.1f)] public float nitroRefill = 14f;
+        [Tooltip("So viele Sekunden voller Drift füllen einen leeren Tank.")]
+        [Min(0.1f)] public float nitroDriftRefill = 2.5f;
+        [Tooltip("Füllung zu Rundenbeginn.")]
+        [Range(0f, 1f)] public float nitroAtStart = 0.5f;
+        [Tooltip("Mindestens so voll muss der Tank zum Zünden sein.")]
+        [Range(0f, 1f)] public float nitroToIgnite = 0.2f;
+
         [Header("Grip")]
         [Tooltip("Seitenhalt beim Geradeausfahren. Höher = weniger Rutschen.")]
         [Min(0f)] public float grip = 11f;

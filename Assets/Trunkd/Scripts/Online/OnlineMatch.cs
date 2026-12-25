@@ -83,7 +83,8 @@ namespace Trunkd
             Motion = cars[player].Motion,
             StunLeft = cars[player].StunLeft,
             ShieldLeft = shields[player].TimeLeft,
-            Input = new DriveInput(cars[player].Throttle, cars[player].Steer)
+            Nitro = cars[player].Nitro,
+            Input = new DriveInput(cars[player].Throttle, cars[player].Steer, cars[player].WantsBoost)
         };
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone, Delivery = RpcDelivery.Unreliable)]
@@ -140,6 +141,7 @@ namespace Trunkd
                 cars[i].Nudge(correction);
                 cars[i].MatchStun(truth[i].StunLeft - age);
                 shields[i].Match(truth[i].ShieldLeft - age);
+                cars[i].MatchNitro(truth[i].Nitro);
             }
         }
 
@@ -151,6 +153,6 @@ namespace Trunkd
             return inputs;
         }
 
-        void Drive(int player, DriveInput drive) => cars[player].SetInput(drive.Throttle, drive.Steer);
+        void Drive(int player, DriveInput drive) => cars[player].SetInput(drive.Throttle, drive.Steer, drive.Boost);
     }
 }

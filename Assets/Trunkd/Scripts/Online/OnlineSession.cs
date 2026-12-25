@@ -18,7 +18,7 @@ namespace Trunkd
     public sealed class OnlineSession : MonoBehaviour
     {
         /// <summary>Erhöhen, wenn sich Fahrwerte, Regeln oder Nachrichten ändern: Verschiedene Versionen verbinden sich dann nicht.</summary>
-        public const ushort ProtocolVersion = 2;
+        public const ushort ProtocolVersion = 3;
 
         [SerializeField] RoundManager match;
         [SerializeField] PlayerInputHub input;

@@ -1,11 +1,10 @@
-using System;
 using UnityEngine;
 
 namespace Trunkd
 {
-    public enum Sfx { Graze, Thud, Crash, Blocks, Boing, Fly, Beep, Go, Point, Victory, Cheer, Select, Confirm }
+    public enum Sfx { Graze, Thud, Crash, Blocks, Boing, Fly, Beep, Go, Point, Victory, Cheer, Select, Confirm, Key, Toast, Foam, Fall }
 
-    /// <summary>Spielt alle einmaligen Geräusche und hängt sich dafür an Rempler, Stapeltürme, Klötze und den Rundenablauf.</summary>
+    /// <summary>Spielt alle einmaligen Geräusche und hängt sich dafür an Rempler, Hindernisse, Bande, Schlüssel und den Rundenablauf.</summary>
     [RequireComponent(typeof(AudioSource))]
     public sealed class GameSounds : MonoBehaviour
     {
@@ -14,8 +13,8 @@ namespace Trunkd
         [Range(0f, 1f)] [SerializeField] float volume = 0.8f;
         [SerializeField] RoundManager match;
         [SerializeField] HitDetector hits;
-        [SerializeField] Bumper[] bumpers;
-        [SerializeField] ArenaWall wall;
+        [SerializeField] Maps maps;
+        [SerializeField] KeyField keys;
 
         AudioSource source;
         RoundPhase lastPhase;
@@ -26,15 +25,25 @@ namespace Trunkd
         void OnEnable()
         {
             hits.Impacted += OnImpact;
-            foreach (Bumper bumper in bumpers) bumper.Popped += OnBumperPopped;
-            wall.Hit += OnWallHit;
+            keys.Taken += OnKeyTaken;
+            foreach (ArenaMap map in maps.All)
+            {
+                map.wall.Hit += OnWallHit;
+                foreach (Bumper bumper in map.bumpers) bumper.Popped += OnBumperPopped;
+                foreach (FoamPuff puff in map.foam) puff.Popped += OnFoamPopped;
+            }
         }
 
         void OnDisable()
         {
             hits.Impacted -= OnImpact;
-            foreach (Bumper bumper in bumpers) bumper.Popped -= OnBumperPopped;
-            wall.Hit -= OnWallHit;
+            keys.Taken -= OnKeyTaken;
+            foreach (ArenaMap map in maps.All)
+            {
+                map.wall.Hit -= OnWallHit;
+                foreach (Bumper bumper in map.bumpers) bumper.Popped -= OnBumperPopped;
+                foreach (FoamPuff puff in map.foam) puff.Popped -= OnFoamPopped;
+            }
         }
 
         public void Play(Sfx sound, float loudness = 1f, float pitch = 1f)
@@ -52,11 +61,12 @@ namespace Trunkd
             else Play(Sfx.Thud, Mathf.Lerp(0.6f, 1f, force), Vary(Mathf.Lerp(1.15f, 0.9f, force)));
         }
 
-        void OnBumperPopped() => Play(Sfx.Boing, 0.9f, Vary(1f));
+        void OnBumperPopped(Bumper bumper, Vector3 _) => Play(bumper.Sound, 0.9f, Vary(1f));
+        void OnWallHit(CarController _, Vector3 __, float speed) => Play(Sfx.Blocks, Mathf.Lerp(0.5f, 1f, speed / 15f), Vary(1f));
+        void OnFoamPopped(Vector3 _) => Play(Sfx.Foam, 0.6f, Vary(1f));
+        void OnKeyTaken(WindupKey _, int __) => Play(Sfx.Key, 0.9f, Vary(1f));
 
-        void OnWallHit(Vector3 _, float speed) => Play(Sfx.Blocks, Mathf.Lerp(0.5f, 1f, speed / 15f), Vary(1f));
-
-        static float Vary(float pitch) => pitch * UnityEngine.Random.Range(0.92f, 1.09f);
+        static float Vary(float pitch) => pitch * Random.Range(0.92f, 1.09f);
 
         void Update()
         {
@@ -66,10 +76,12 @@ namespace Trunkd
 
             if (match.Phase == lastPhase) return;
             lastPhase = match.Phase;
+            bool fell = match.WonByFall && lastPhase is RoundPhase.RoundOver or RoundPhase.MatchOver;
+            if (fell) Play(Sfx.Fall);
             if (lastPhase == RoundPhase.Playing) Play(Sfx.Go, 0.7f);
             else if (lastPhase == RoundPhase.RoundOver && match.RoundWinner >= 0)
             {
-                Play(Sfx.Point);
+                if (!fell) Play(Sfx.Point);
                 Play(Sfx.Cheer, 0.45f);
             }
             else if (lastPhase == RoundPhase.MatchOver)

@@ -44,6 +44,10 @@ namespace Trunkd
         [Tooltip("So lange steht das Rundenergebnis, bevor es weitergeht.")]
         [Min(0f)] public float resultTime = 3f;
 
+        [Header("Schlüssel")]
+        [Tooltip("So viele Sekunden nach dem Einsammeln liegt ein goldener Schlüssel wieder da.")]
+        [Min(0f)] public float keyReturnTime = 8f;
+
         [Header("Schrumpfende Arena")]
         [Tooltip("Nach so vielen Sekunden rückt die Bande nach innen.")]
         [Min(0f)] public float shrinkAfter = 60f;

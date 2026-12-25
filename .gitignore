@@ -39,3 +39,6 @@ mono_crash.*
 *.unitypackage
 # Blender-Sicherungen
 *.blend1
+
+# Python
+__pycache__/

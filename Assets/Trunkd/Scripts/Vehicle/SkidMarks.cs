@@ -47,6 +47,19 @@ namespace Trunkd
 
         void OnDestroy() => Destroy(mesh);
 
+        /// <summary>Neues Spielfeld: andere Farbe und keine alten Spuren mehr.</summary>
+        public void SetLook(Color newColor, float seconds)
+        {
+            color = newColor;
+            lifetime = seconds;
+            Clear();
+        }
+
+        public void Clear()
+        {
+            for (int i = 0; i < Capacity; i++) born[i] = float.NegativeInfinity;
+        }
+
         /// <summary>Verlängert eine Spur bis zu diesem Punkt.</summary>
         /// <param name="previous">Rückgabe des letzten Aufrufs oder <see cref="None"/> für eine neue Spur</param>
         public int Add(Vector3 point, float intensity, int previous)

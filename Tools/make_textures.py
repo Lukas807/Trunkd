@@ -68,3 +68,33 @@ height = 0.6 * noise(512, 200, 200) + 0.4 * noise(512, 64, 64)
 dx, dy = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 1.4, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 1.4
 length = np.sqrt(dx ** 2 + dy ** 2 + 1)
 save("FuzzNormal", np.stack([-dx / length, -dy / length, 1 / length], 2) * 0.5 + 0.5)
+
+
+# ---------- Spielfelder ----------
+
+def tiles(size, count, gap, soft=3.0):
+    """Fugen zwischen Kacheln: 0 in der Fuge, 1 auf der Kachel."""
+    step = size / count
+    line = np.arange(size) % step
+    edge = np.minimum(line, step - line)
+    ramp = np.clip((edge - gap) / soft, 0, 1)
+    return np.minimum(ramp[None, :], ramp[:, None])
+
+
+y, x = np.mgrid[0:512, 0:512]
+check = ((x // 256 + y // 256) % 2)[..., None]
+weave = (0.95 + 0.05 * noise(512, 128, 128))[..., None]
+save("Checker", (np.array([0.365, 0.70, 0.70]) * (1 - check) + np.array([1.0, 0.90, 0.775]) * check) * weave)
+joint = tiles(512, 2, 3)[..., None]
+save("Tiles", (0.45 + 0.55 * joint) * (0.93 + 0.07 * noise(512, 2, 2))[..., None] * np.ones(3))
+joint = tiles(512, 2, 2)[..., None]
+save("TilesLight", np.array([0.10, 0.46, 0.49]) * joint + np.array([0.72, 0.86, 0.86]) * (1 - joint))
+fine, coarse = 1 - tiles(1024, 2, 2, 2.0), 1 - tiles(1024, 10, 0.2, 1.0)
+lines = np.clip(fine + 0.16 * coarse, 0, 1)[..., None]
+save("Grid", np.array([0.02, 0.33, 0.30]) * (1 - lines) + np.array([0.55, 0.95, 0.78]) * lines)
+grit = 0.5 * noise(512, 256, 256) + 0.3 * noise(512, 60, 60) + 0.2 * noise(512, 9, 9)
+save("Sand", np.repeat((0.80 + 0.20 * grit)[..., None], 3, axis=2))
+height = 1.0 * noise(512, 220, 220) + 1.6 * noise(512, 50, 50) + 2.4 * noise(512, 14, 14)
+dx, dy = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 1.1, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 1.1
+length = np.sqrt(dx ** 2 + dy ** 2 + 1)
+save("SandNormal", np.stack([-dx / length, -dy / length, 1 / length], 2) * 0.5 + 0.5)

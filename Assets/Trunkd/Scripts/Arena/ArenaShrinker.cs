@@ -2,39 +2,20 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Schiebt die Bande nach innen. Prellböcke rücken mit nach innen, behalten aber ihre Größe.</summary>
+    /// <summary>Schiebt den Rand des laufenden Spielfelds nach innen.</summary>
     public sealed class ArenaShrinker : MonoBehaviour
     {
         [SerializeField] MatchRules rules;
-        [Tooltip("Wird in der Breite skaliert: Spielfeld mit Bande und Startplätze.")]
-        [SerializeField] Transform[] scaled;
-        [Tooltip("Wird nur verschoben: Prellböcke.")]
-        [SerializeField] Transform[] moved;
-
-        [Tooltip("Abstand der Bande von der Mitte in voller Größe, in Metern.")]
-        [SerializeField] float fullRadius = 16f;
-
-        Vector3[] fullPositions;
+        [SerializeField] Maps maps;
 
         /// <summary>Aktuelle Größe, 1 = volle Arena.</summary>
-        public float Size { get; private set; } = 1f;
+        public float Size => maps.Current.Size;
 
-        void Awake() => fullPositions = System.Array.ConvertAll(moved, part => part.localPosition);
-
-        /// <summary>Liegt der Punkt hinter der Bande oder unter dem Boden?</summary>
+        /// <summary>Liegt der Punkt hinter der Bande oder unter dem Boden? Beim offenen Tisch ist Herunterfallen dagegen erlaubt.</summary>
         public bool IsOutside(Vector3 position) =>
-            position.y < -1f || new Vector2(position.x, position.z).magnitude > fullRadius * Size + 1f;
+            !maps.Current.openEdge && (position.y < -1f || maps.Current.DistanceToEdge(position) > 1f);
 
         /// <param name="progress">0 = volle Größe, 1 = kleinste Größe</param>
-        public void SetProgress(float progress)
-        {
-            float size = Mathf.Lerp(1f, rules.smallestSize, progress);
-            if (Mathf.Approximately(size, Size)) return;
-
-            Size = size;
-            foreach (Transform part in scaled) part.localScale = new Vector3(size, 1f, size);
-            for (int i = 0; i < moved.Length; i++)
-                moved[i].localPosition = Vector3.Scale(fullPositions[i], new Vector3(size, 1f, size));
-        }
+        public void SetProgress(float progress) => maps.Current.SetSize(Mathf.Lerp(1f, rules.smallestSize, progress));
     }
 }

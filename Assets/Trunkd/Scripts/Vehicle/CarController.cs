@@ -13,6 +13,8 @@ namespace Trunkd
         const float MinBumpSpeed = 1.5f;
         const float BumpCooldown = 0.12f;
         const float TiltedDot = 0.4f;
+        /// <summary>Seitliches Rutschen in m/s, ab dem Driften Nitro bringt, und bei dem es am meisten bringt.</summary>
+        static readonly Vector2 DriftSpeed = new Vector2(2.2f, 7f);
 
         [SerializeField] CarTuning tuning;
         [Tooltip("Vier Stützpunkte unter dem Auto. Der Abstand zum Fahrzeugboden ist die Federlänge.")]
@@ -23,6 +25,7 @@ namespace Trunkd
         Vector3 velocityBeforeStep;
         float throttle;
         float steer;
+        bool wantsBoost;
         float stunLeft;
         float bumpCooldownLeft;
         float tiltedTime;
@@ -35,6 +38,15 @@ namespace Trunkd
         public Rigidbody Body => body;
         public float Throttle => throttle;
         public float Steer => steer;
+        public bool WantsBoost => wantsBoost;
+        /// <summary>Füllung des Nitrotanks, 0 bis 1.</summary>
+        public float Nitro { get; private set; }
+        /// <summary>Nitro brennt gerade.</summary>
+        public bool IsBoosting { get; private set; }
+        /// <summary>Spielfeld, auf dem das Auto fährt. Es bestimmt, wie glatt oder tief der Boden ist.</summary>
+        public ArenaMap Map { get; set; }
+        /// <summary>Boden unter dem Auto im letzten Physikschritt.</summary>
+        public GroundFeel Ground { get; private set; } = GroundFeel.Firm;
         /// <summary>So viele Sekunden fehlen nach einem Rempler noch Grip und Antrieb.</summary>
         public float StunLeft => stunLeft;
         public Motion Motion => new Motion(body.position, body.rotation, body.linearVelocity, body.angularVelocity);
@@ -54,8 +66,10 @@ namespace Trunkd
 
         /// <param name="throttleInput">-1 (bremsen/rückwärts) bis 1 (Vollgas)</param>
         /// <param name="steerInput">-1 (links) bis 1 (rechts)</param>
-        public void SetInput(float throttleInput, float steerInput)
+        /// <param name="boost">Nitrotaste gedrückt</param>
+        public void SetInput(float throttleInput, float steerInput, bool boost = false)
         {
+            wantsBoost = boost;
             throttle = Mathf.Clamp(throttleInput, -1f, 1f);
             steer = Mathf.Clamp(steerInput, -1f, 1f);
         }
@@ -83,6 +97,14 @@ namespace Trunkd
             if (Mathf.Abs(stunLeft - Mathf.Max(0f, seconds)) > 0.05f) stunLeft = Mathf.Max(0f, seconds);
         }
 
+        public void FillNitro() => Nitro = 1f;
+
+        /// <summary>Übernimmt den Tank vom Gastgeber, wenn er spürbar abweicht.</summary>
+        public void MatchNitro(float amount)
+        {
+            if (Mathf.Abs(Nitro - amount) > 0.15f) Nitro = amount;
+        }
+
         /// <summary>Setzt das Auto stehend und ohne Restschwung an eine neue Stelle.</summary>
         public void ResetTo(Vector3 position, Quaternion rotation)
         {
@@ -96,12 +118,15 @@ namespace Trunkd
             velocityBeforeStep = Vector3.zero;
             stunLeft = bumpCooldownLeft = tiltedTime = 0f;
             throttle = steer = 0f;
+            wantsBoost = IsBoosting = false;
+            Nitro = tuning.nitroAtStart;
         }
 
         /// <summary>Schleudert das Auto taumelnd und ohne Kollision weg. Es fährt erst nach <see cref="ResetTo"/> wieder.</summary>
         public void LaunchAway(Vector3 velocity)
         {
             enabled = false;
+            IsBoosting = false;
             body.detectCollisions = false;
             body.linearVelocity = velocity;
             body.angularVelocity = Vector3.Cross(Vector3.up, velocity).normalized * 7f + Vector3.up * 4f;
@@ -114,11 +139,22 @@ namespace Trunkd
             bumpCooldownLeft = Mathf.Max(0f, bumpCooldownLeft - dt);
 
             Vector3 groundNormal = ApplySuspension();
+            Ground = Map != null && IsGrounded ? Map.FeelAt(body.position, transform.forward) : GroundFeel.Firm;
+            BurnOrFillNitro(dt);
             if (IsGrounded) Drive(groundNormal, dt);
             else Upright();
             RecoverFromTilt(dt);
 
             velocityBeforeStep = body.linearVelocity;
+        }
+
+        void BurnOrFillNitro(float dt)
+        {
+            bool hasEnough = Nitro > (IsBoosting ? 0f : tuning.nitroToIgnite);
+            IsBoosting = wantsBoost && hasEnough && stunLeft <= 0f;
+            float drift = IsGrounded ? Mathf.InverseLerp(DriftSpeed.x, DriftSpeed.y, Mathf.Abs(SidewaysSpeed)) : 0f;
+            float change = IsBoosting ? -1f / tuning.nitroDuration : 1f / tuning.nitroRefill + drift / tuning.nitroDriftRefill;
+            Nitro = Mathf.Clamp01(Nitro + change * dt);
         }
 
         Vector3 ApplySuspension()
@@ -151,30 +187,42 @@ namespace Trunkd
             float control = stunLeft > 0f ? tuning.stunControl : 1f;
             Vector3 forward = Vector3.ProjectOnPlane(transform.forward, groundNormal).normalized;
             Vector3 right = Vector3.Cross(groundNormal, forward);
-            Vector3 velocity = body.linearVelocity;
+            // Zieht der Boden, etwa am Abfluss, zählt nur das Tempo gegenüber dem Boden.
+            Vector3 velocity = body.linearVelocity - Ground.Flow;
             float forwardSpeed = Vector3.Dot(velocity, forward);
             float sideSpeed = Vector3.Dot(velocity, right);
 
-            float targetSpeed = throttle >= 0f ? throttle * tuning.maxSpeed : throttle * tuning.reverseSpeed;
+            float targetSpeed = TargetSpeed();
             float newForwardSpeed =
-                Mathf.MoveTowards(forwardSpeed, targetSpeed, SpeedChangeRate(forwardSpeed) * control * dt);
+                Mathf.MoveTowards(forwardSpeed, targetSpeed, SpeedChangeRate(forwardSpeed, targetSpeed) * control * dt);
 
             float cornering = Mathf.Abs(steer) * Mathf.Clamp01(Mathf.Abs(forwardSpeed) / tuning.maxSpeed);
-            float grip = Mathf.Lerp(tuning.grip, tuning.driftGrip, cornering) * control;
+            float grip = Mathf.Lerp(tuning.grip, tuning.driftGrip, cornering) * Ground.Grip * control;
             float newSideSpeed = sideSpeed * Mathf.Exp(-grip * dt);
 
-            body.linearVelocity = velocity
+            body.linearVelocity = body.linearVelocity
                                   + forward * (newForwardSpeed - forwardSpeed)
                                   + right * (newSideSpeed - sideSpeed);
 
             float steerAuthority = Mathf.Clamp(forwardSpeed / tuning.fullSteerSpeed, -1f, 1f);
+            if (Map != null && Mathf.Abs(forwardSpeed) > 1f) Map.RollOver(body.position, forward * Mathf.Sign(forwardSpeed));
             TurnTowards(steer * steerAuthority * tuning.turnRate, tuning.turnResponse * control, dt);
         }
 
-        float SpeedChangeRate(float forwardSpeed)
+        float TargetSpeed()
         {
-            if (Mathf.Approximately(throttle, 0f)) return tuning.coasting;
-            return throttle * forwardSpeed < 0f ? tuning.braking : tuning.acceleration;
+            // Nitro schiebt auch ohne Gas und pflügt durch Sand und Sirup besser hindurch.
+            if (IsBoosting) return (throttle < -0.1f ? -1f : 1f) * tuning.nitroSpeed * Mathf.Lerp(1f, Ground.Speed, 0.5f);
+            return throttle * (throttle >= 0f ? tuning.maxSpeed : tuning.reverseSpeed) * Ground.Speed;
+        }
+
+        float SpeedChangeRate(float forwardSpeed, float targetSpeed)
+        {
+            if (IsBoosting) return tuning.nitroAcceleration * Ground.Push;
+            // Schneller als erlaubt, zum Beispiel nach dem Nitro: Schwung langsam ausrollen lassen, zäher Boden bremst mehr.
+            bool tooFast = forwardSpeed * targetSpeed >= 0f && Mathf.Abs(forwardSpeed) > Mathf.Abs(targetSpeed);
+            if (tooFast || Mathf.Approximately(throttle, 0f)) return (tuning.coasting + 60f * (1f - Ground.Speed)) * Ground.Push;
+            return (throttle * forwardSpeed < 0f ? tuning.braking : tuning.acceleration) * Ground.Push;
         }
 
         void TurnTowards(float degreesPerSecond, float response, float dt)

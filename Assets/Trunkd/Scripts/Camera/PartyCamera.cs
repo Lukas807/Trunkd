@@ -32,6 +32,10 @@ namespace Trunkd
         [SerializeField] float shakeAngle = 3f;
         [Tooltip("So schnell klingt das Wackeln ab, pro Sekunde.")]
         [SerializeField] float shakeFade = 1.5f;
+        [Tooltip("So viele Grad weitet sich das Bild, wenn jemand Nitro zündet.")]
+        [SerializeField] float rushWidening = 5f;
+        [Tooltip("Zusätzlicher Bildlook beim Nitro.")]
+        [SerializeField] Volume rushLook;
 
         const float HardPadding = 2f;
         const float ShakeSpeed = 24f;
@@ -47,6 +51,12 @@ namespace Trunkd
         float closeUpDistance;
         float closeUpTime;
         float shake;
+        float normalFov;
+        float rush;
+        Trunkd.Wobble punch = new Trunkd.Wobble(4.5f, 0.3f);
+
+        /// <summary>0 bis 1: Jemand fährt gerade mit Nitro.</summary>
+        public float Rush { get; set; }
 
         public bool IsCloseUp { get; private set; }
         /// <summary>Waagerechte Blickrichtung der letzten Nahaufnahme.</summary>
@@ -56,6 +66,7 @@ namespace Trunkd
         {
             view = GetComponent<Camera>();
             viewAngle = transform.rotation;
+            normalFov = view.fieldOfView;
         }
 
         /// <summary>
@@ -87,6 +98,16 @@ namespace Trunkd
         /// <param name="strength">0 bis 1. Mehrere Stöße addieren sich bis 1.</param>
         public void Shake(float strength) => shake = Mathf.Min(1f, shake + strength);
 
+        /// <summary>Kurzer Ruck in eine Richtung der Welt, der zurückfedert.</summary>
+        public void Punch(Vector3 direction) => punch.Kick(Vector3.ClampMagnitude(direction, 2f) * 9f);
+
+        /// <param name="radius">So weit von der Mitte verfolgt die Kamera die Autos.</param>
+        public void SetArena(float radius)
+        {
+            arenaRadius = radius;
+            if (view != null) SnapToCars();
+        }
+
         void Start() => SnapToCars();
 
         void SnapToCars()
@@ -105,6 +126,10 @@ namespace Trunkd
             if (dt <= 0f) return;
 
             shake = Mathf.Max(0f, shake - shakeFade * dt);
+            punch.Advance(Vector3.zero, dt);
+            rush = Mathf.Lerp(rush, IsCloseUp ? 0f : Rush, 1f - Mathf.Exp(-(Rush > rush ? 14f : 5f) * dt));
+            view.fieldOfView = normalFov + rushWidening * rush;
+            rushLook.weight = rush;
             if (IsCloseUp)
             {
                 // Langsam weiter heranfahren hält die Zeitlupe lebendig.
@@ -127,7 +152,7 @@ namespace Trunkd
             float time = Time.unscaledTime * ShakeSpeed;
             var wobble = new Vector3(Wobble(time, 0f), Wobble(time, 10f), Wobble(time, 20f)) * strength;
             transform.rotation = angle * Quaternion.Euler(wobble.x * shakeAngle, wobble.y * shakeAngle, wobble.z * shakeAngle);
-            transform.position = point - angle * Vector3.forward * away
+            transform.position = point + (IsCloseUp ? Vector3.zero : punch.Value) - angle * Vector3.forward * away
                                  + angle * new Vector3(wobble.y, wobble.x, 0f) * shakeOffset;
         }
 

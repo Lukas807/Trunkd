@@ -28,6 +28,7 @@ namespace Trunkd
         [Header("Verbindungen")]
         [SerializeField] PartyCamera view;
         [SerializeField] GameSounds sounds;
+        [SerializeField] HitStop hitStop;
         [SerializeField] Transform burst;
         [SerializeField] ParticleSystem starBits;
         [SerializeField] ParticleSystem screwBits;
@@ -48,6 +49,7 @@ namespace Trunkd
             driverPose = driver.GetComponent<CarPose>();
             driverLook = driver.GetComponent<CarVisual>();
             victimLook = victim.GetComponent<CarVisual>();
+            hitStop.End();
             normalTimeScale = Time.timeScale;
             IsPlaying = true;
             running = StartCoroutine(Run(driver, victim));
@@ -125,7 +127,8 @@ namespace Trunkd
             view.Shake(0.5f);
             confetti.transform.position = middle;
             confetti.Play();
-            yield return Animate(flightTime, _ => { });
+            var trail = victim.GetComponent<SkidEffects>();
+            yield return Animate(flightTime, _ => trail.TrailSmoke());
 
             // 3. Freudentanz: zwei Hüpfer mit Drehung
             yield return Animate(danceTime, p =>

@@ -42,6 +42,11 @@ namespace Trunkd
         float nextBlink;
         float surprisedFor;
         Vector3? lookDirection;
+        float airTime;
+        float fallSpeed;
+
+        /// <summary>Nach einem Sprung wieder am Boden. Stärke 0 bis 1 nach Fallhöhe.</summary>
+        public event System.Action<float> Landed;
 
         /// <summary>Stoß aus einer Richtung: Kopf schwingt mit, Ring wird gestaucht.</summary>
         /// <param name="strength">0 = nichts, 1 = kräftiger Rempler, 2 = Volltreffer</param>
@@ -72,9 +77,29 @@ namespace Trunkd
             MoveHead(dt);
             SquashRing(dt);
             MoveLids(dt);
+            NoticeLanding(velocity, dt);
 
-            keyTurn = Mathf.Repeat(keyTurn + (60f + Mathf.Abs(car.ForwardSpeed) * 55f) * dt, 360f);
+            float windUp = car.IsBoosting ? 900f : 0f;
+            keyTurn = Mathf.Repeat(keyTurn + (60f + Mathf.Abs(car.ForwardSpeed) * 55f + windUp) * dt, 360f);
             key.localRotation = Quaternion.Euler(0f, 0f, keyTurn);
+        }
+
+        void NoticeLanding(Vector3 velocity, float dt)
+        {
+            if (car.enabled && !car.IsGrounded)
+            {
+                airTime += dt;
+                fallSpeed = Mathf.Max(fallSpeed, -velocity.y);
+                return;
+            }
+            if (car.enabled && airTime > 0.12f && fallSpeed > 2f)
+            {
+                float strength = Mathf.InverseLerp(2f, 12f, fallSpeed);
+                headStretch.Kick(Vector3.down * (6f + 10f * strength));
+                ringSquash.Kick(new Vector3(1f, 0f, 1f) * (3f + 4f * strength));
+                Landed?.Invoke(strength);
+            }
+            airTime = fallSpeed = 0f;
         }
 
         void LeanBody(float dt)

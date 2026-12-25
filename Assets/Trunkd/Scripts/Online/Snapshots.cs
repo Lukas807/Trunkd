@@ -17,6 +17,9 @@ namespace Trunkd
         public byte ScoreOne;
         public byte ScoreTwo;
         public bool Replay;
+        public byte Map;
+        /// <summary>Ein Bit je Schlüssel, gesetzt = liegt bereit.</summary>
+        public byte Keys;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -30,28 +33,34 @@ namespace Trunkd
             serializer.SerializeValue(ref ScoreOne);
             serializer.SerializeValue(ref ScoreTwo);
             serializer.SerializeValue(ref Replay);
+            serializer.SerializeValue(ref Map);
+            serializer.SerializeValue(ref Keys);
         }
     }
 
-    /// <summary>Gas und Lenkung, platzsparend von -100 bis 100.</summary>
+    /// <summary>Gas und Lenkung, platzsparend von -100 bis 100, und die Nitrotaste.</summary>
     public struct DriveInput : INetworkSerializable
     {
         sbyte throttle;
         sbyte steer;
+        bool boost;
 
-        public DriveInput(float throttle, float steer)
+        public DriveInput(float throttle, float steer, bool boost = false)
         {
+            this.boost = boost;
             this.throttle = (sbyte)Mathf.RoundToInt(Mathf.Clamp(throttle, -1f, 1f) * 100f);
             this.steer = (sbyte)Mathf.RoundToInt(Mathf.Clamp(steer, -1f, 1f) * 100f);
         }
 
         public float Throttle => throttle / 100f;
         public float Steer => steer / 100f;
+        public bool Boost => boost;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref throttle);
             serializer.SerializeValue(ref steer);
+            serializer.SerializeValue(ref boost);
         }
     }
 
@@ -63,6 +72,7 @@ namespace Trunkd
         Vector3 spin;
         public float StunLeft;
         public float ShieldLeft;
+        public float Nitro;
         public DriveInput Input;
 
         public Motion Motion
@@ -85,6 +95,7 @@ namespace Trunkd
             serializer.SerializeValue(ref spin);
             serializer.SerializeValue(ref StunLeft);
             serializer.SerializeValue(ref ShieldLeft);
+            serializer.SerializeValue(ref Nitro);
             serializer.SerializeValue(ref Input);
         }
     }
