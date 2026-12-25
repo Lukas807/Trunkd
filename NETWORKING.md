@@ -12,7 +12,7 @@ Versionen: Unity 6000.7.0f1, `com.unity.netcode.gameobjects` 3.3.1, `com.unity.s
 ## Was übertragen wird
 
 - **Gast an Gastgeber** (`SteerRpc`, höchstens 50-mal pro Sekunde): die letzten 16 Eingaben mit Schrittnummer. `InputBuffer` spielt pro Physikschritt genau eine ab.
-- **Gastgeber an Gast** (`ShowTruthRpc`, höchstens 50-mal pro Sekunde): vollständiger Spielstand (`MatchState`) und beide Autos (`CarState`), dazu die Nummer der zuletzt gefahrenen Eingabe. Verlorene Pakete heilt die nächste Nachricht.
+- **Gastgeber an Gast** (`ShowTruthRpc`, höchstens 50-mal pro Sekunde): vollständiger Spielstand (`MatchState`, auch Spielfeld und bereitliegende Schlüssel) und beide Autos (`CarState`, auch der Nitrotank), dazu die Nummer der zuletzt gefahrenen Eingabe. Verlorene Pakete heilt die nächste Nachricht.
 - **Gast an Gastgeber, zuverlässig** (`ContinueRpc`): Treffer-Szene überspringen, Revanche.
 - Effekte, Sounds, Kamera und Treffer-Szene rechnet jeder PC selbst.
 

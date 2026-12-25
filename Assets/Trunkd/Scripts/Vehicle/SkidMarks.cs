@@ -8,8 +8,8 @@ namespace Trunkd
     public sealed class SkidMarks : MonoBehaviour
     {
         public const int None = -1;
-        const int Capacity = 2000;
-        const float StepLength = 0.14f;
+        const int Capacity = 4500;
+        const float StepLength = 0.2f;
         const float Break = 2f;
         const float Height = 0.06f;
 

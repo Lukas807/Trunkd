@@ -109,7 +109,9 @@ namespace Trunkd
         /// <summary>Wählt das Spielfeld und zeigt es im Menü gleich als Vorschau.</summary>
         public void ChooseMap(int choice)
         {
-            MapChoice = Mathf.Clamp(choice, 0, maps.Count);
+            choice = Mathf.Clamp(choice, 0, maps.Count);
+            if (choice == MapChoice) return;
+            MapChoice = choice;
             if (Phase == RoundPhase.Menu && !IsOnline) ResetRound();
         }
 
@@ -317,6 +319,7 @@ namespace Trunkd
                     if (hitSequence.IsPlaying && !WaitedForSequence()) return;
                     hitSequence.Skip();
                     RoundWinner = host.RoundWinner;
+                    attackerOfHit = host.Attacker;
                     Score.Set(host.ScoreOne, host.ScoreTwo);
                     Enter(host.Phase);
                     break;

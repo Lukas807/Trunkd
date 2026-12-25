@@ -179,7 +179,7 @@ namespace Trunkd
             foreach (Transform target in targets)
             {
                 Vector3 local = Quaternion.Inverse(viewAngle) * (Tracked(target) - around);
-                required = Mathf.Max(required, DistanceToFit(local, margin, view.fieldOfView, view.aspect));
+                required = Mathf.Max(required, DistanceToFit(local, margin, normalFov, view.aspect));
             }
             return required;
         }

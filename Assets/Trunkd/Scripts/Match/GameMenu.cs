@@ -12,7 +12,7 @@ namespace Trunkd
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class GameMenu : MonoBehaviour
     {
-        enum Page { Main, Online, Join, Waiting, Pause }
+        enum Page { Main, Maps, Online, Join, Waiting, Pause }
 
         const string VolumeKey = "Volume";
         readonly (string name, float volume)[] volumeSteps = { ("AUS", 0f), ("LEISE", 0.3f), ("MITTEL", 0.6f), ("LAUT", 1f) };
@@ -26,11 +26,16 @@ namespace Trunkd
         VisualElement root;
         VisualElement title;
         VisualElement help;
+        VisualElement sign;
+        Label signTitle;
+        Label signTagline;
         Label heading;
         Label status;
         Label code;
         TextField codeField;
         Page page;
+        /// <summary>Die Spielfeldauswahl führt danach zum Online-Spiel statt zum gemeinsamen PC.</summary>
+        bool choosesForOnline;
         Label[] rows;
         (string text, Action run)[] entries = Array.Empty<(string, Action)>();
         int selected;
@@ -61,6 +66,9 @@ namespace Trunkd
             root = newRoot.Q("menu");
             title = root.Q("title");
             help = root.Q("help");
+            sign = root.Q("sign");
+            signTitle = root.Q<Label>("sign-title");
+            signTagline = root.Q<Label>("sign-tagline");
             heading = root.Q<Label>("heading");
             status = root.Q<Label>("status");
             code = root.Q<Label>("code");
@@ -112,6 +120,11 @@ namespace Trunkd
                 else if (input.SubmitPressed) Run(0);
                 return;
             }
+            if (page == Page.Maps && input.PausePressed)
+            {
+                LeaveMaps();
+                return;
+            }
             if (input.MenuStep != 0) Select((selected + input.MenuStep + entries.Length) % entries.Length);
             if (input.ConfirmPressed) Run(selected);
         }
@@ -131,9 +144,13 @@ namespace Trunkd
         {
             page = next;
             bool isMain = page == Page.Main;
-            ShowIf(title, page != Page.Pause);
+            bool isMaps = page == Page.Maps;
+            root.EnableInClassList("menu--maps", isMaps);
+            ShowIf(sign, isMaps);
+            ShowIf(title, page != Page.Pause && !isMaps);
             ShowIf(help, isMain);
-            ShowIf(heading, page == Page.Pause);
+            ShowIf(heading, page == Page.Pause || isMaps);
+            heading.text = isMaps ? "SPIELFELD" : "PAUSE";
             ShowIf(status, page is Page.Online or Page.Join or Page.Waiting);
             ShowIf(codeField, page == Page.Join);
             ShowIf(code, false);
@@ -141,11 +158,12 @@ namespace Trunkd
             {
                 Page.Main => new (string, Action)[]
                 {
-                    ("ZU ZWEIT AN EINEM PC", StartGame), ("ONLINE SPIELEN", () => Show(Page.Online)), (VolumeText, NextVolume), ("BEENDEN", Quit)
+                    ("ZU ZWEIT AN EINEM PC", () => ShowMaps(false)), ("ONLINE SPIELEN", () => Show(Page.Online)), (VolumeText, NextVolume), ("BEENDEN", Quit)
                 },
+                Page.Maps => MapEntries(),
                 Page.Online => new (string, Action)[]
                 {
-                    ("SPIEL ERSTELLEN", online.CreateGame), ("MIT CODE BEITRETEN", () => Show(Page.Join)), ("ZURÜCK", () => Show(Page.Main))
+                    ("SPIEL ERSTELLEN", () => ShowMaps(true)), ("MIT CODE BEITRETEN", () => Show(Page.Join)), ("ZURÜCK", () => Show(Page.Main))
                 },
                 Page.Join => new (string, Action)[] { ("BEITRETEN", Join), ("ZURÜCK", () => Show(Page.Online)) },
                 Page.Waiting => new (string, Action)[] { ("ABBRECHEN", online.Leave) },
@@ -162,9 +180,38 @@ namespace Trunkd
                 codeField.schedule.Execute(() => codeField.Focus()).StartingIn(50);
             }
             else codeField.Blur();
-            selected = 0;
+            selected = isMaps ? match.MapChoice : 0;
             ShowRows();
             if (page == Page.Waiting) ShowWaiting();
+        }
+
+        void ShowMaps(bool forOnline)
+        {
+            choosesForOnline = forOnline;
+            Show(Page.Maps);
+        }
+
+        void LeaveMaps() => Show(choosesForOnline ? Page.Online : Page.Main);
+
+        /// <summary>Alle Spielfelder, dann "jede Runde anders", dann zurück.</summary>
+        (string, Action)[] MapEntries()
+        {
+            int count = match.Maps.Count;
+            var list = new (string, Action)[count + 2];
+            for (int i = 0; i <= count; i++)
+            {
+                int choice = i;
+                list[i] = (i < count ? match.Maps.All[i].title.ToUpperInvariant() : "JEDE RUNDE ANDERS", () => PlayOn(choice));
+            }
+            list[count + 1] = ("ZURÜCK", LeaveMaps);
+            return list;
+        }
+
+        void PlayOn(int choice)
+        {
+            match.ChooseMap(choice);
+            if (choosesForOnline) online.CreateGame();
+            else match.StartMatch();
         }
 
         void ShowWaiting()
@@ -203,6 +250,12 @@ namespace Trunkd
 
         void ShowRows()
         {
+            if (page == Page.Maps)
+            {
+                if (selected <= match.Maps.Count) match.ChooseMap(selected);
+                signTitle.text = match.ChangesMapEveryRound ? "Jede Runde anders" : match.Maps.Current.title;
+                signTagline.text = match.ChangesMapEveryRound ? "Alle Spielfelder der Reihe nach." : match.Maps.Current.tagline;
+            }
             for (int i = 0; i < rows.Length; i++)
             {
                 ShowIf(rows[i], i < entries.Length);
@@ -220,7 +273,6 @@ namespace Trunkd
             entries[row].run();
         }
 
-        void StartGame() => match.StartMatch();
         void Resume() => match.SetPaused(false);
 
         void BackToMenu()

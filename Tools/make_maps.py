@@ -141,8 +141,8 @@ def sugar():
 def tub():
     p = Part("Tub")
     wall = ((-2.2, 0.0), (-0.4, 0.05), (0.2, 0.35), (0.7, 1.1), (1.5, 2.8), (2.3, 4.2), (2.9, 4.75), (3.8, 4.9), (4.5, 4.6), (4.6, 4.1), (3.6, 2.5), (2.2, -2.0), (0.5, -7.0))
-    p.loft([rounded(21 + grow, 14 + grow, 14 + grow, y, 14) for grow, y in wall], "Enamel")
-    p.loft([rounded(19.0, 12.0, 12.0, y, 14) for y in (0.0, 0.03)], "TubWater")
+    p.loft([rounded(21 + grow, 14 + grow, 13.9 + grow, y, 14) for grow, y in wall], "Enamel")
+    p.loft([rounded(19.0, 12.0, 11.9, y, 14) for y in (0.0, 0.03)], "TubWater")
     return p.finish()
 
 

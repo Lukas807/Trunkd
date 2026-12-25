@@ -55,8 +55,10 @@ namespace Trunkd
         public Transform[] spawnPoints;
         [Tooltip("Wird beim Schrumpfen in der Breite skaliert: Bande und Startplätze.")]
         public Transform[] scaled = Array.Empty<Transform>();
-        [Tooltip("Wird beim Schrumpfen nur verschoben: Hindernisse und Schlüssel.")]
+        [Tooltip("Rückt beim Schrumpfen nach innen: Hindernisse, Pfützen und Schlüssel.")]
         public Transform[] moved = Array.Empty<Transform>();
+        [Tooltip("An: Diese Teile werden dabei auch kleiner, damit zwischen ihnen Platz zum Fahren bleibt.")]
+        public bool shrinksObstacles;
 
         Vector3[] fullPositions;
 
@@ -84,7 +86,10 @@ namespace Trunkd
             if (openEdge) wall.gameObject.SetActive(size < 1f);
             foreach (Transform part in scaled) part.localScale = new Vector3(size, 1f, size);
             for (int i = 0; i < moved.Length; i++)
+            {
                 moved[i].localPosition = Vector3.Scale(fullPositions[i], new Vector3(size, 1f, size));
+                if (shrinksObstacles) moved[i].localScale = Vector3.one * size;
+            }
         }
 
         /// <summary>Abstand zum Rand in seiner jetzigen Größe, innen negativ.</summary>

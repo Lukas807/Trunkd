@@ -15,6 +15,8 @@ namespace Trunkd
         [SerializeField] RoundManager match;
         [SerializeField] HitDetector hits;
         [SerializeField] Camera view;
+        [SerializeField] KeyField keys;
+        [SerializeField] CarController[] cars;
 
         PanelRenderer panel;
         VisualElement[] pips;
@@ -22,6 +24,10 @@ namespace Trunkd
         VisualElement[] cards;
         Label[] chipNames;
         Label[] chipNotes;
+        VisualElement[] tanks;
+        VisualElement sign;
+        Label signTitle;
+        Label signTagline;
         Label goal;
         Label timer;
         Label banner;
@@ -40,12 +46,14 @@ namespace Trunkd
             panel = GetComponent<PanelRenderer>();
             panel.RegisterUIReloadCallback(OnReload);
             hits.Impacted += OnImpact;
+            keys.Taken += OnKeyTaken;
         }
 
         void OnDisable()
         {
             panel.UnregisterUIReloadCallback(OnReload);
             hits.Impacted -= OnImpact;
+            keys.Taken -= OnKeyTaken;
         }
 
         void OnReload(PanelRenderer _, VisualElement root, int version)
@@ -56,6 +64,10 @@ namespace Trunkd
             cards = new[] { root.Q("card-one"), root.Q("card-two") };
             chipNames = new[] { root.Q<Label>("name-one"), root.Q<Label>("name-two") };
             chipNotes = new[] { root.Q<Label>("note-one"), root.Q<Label>("note-two") };
+            tanks = new[] { root.Q("nitro-one"), root.Q("nitro-two") };
+            sign = root.Q("sign");
+            signTitle = root.Q<Label>("sign-title");
+            signTagline = root.Q<Label>("sign-tagline");
             goal = root.Q<Label>("goal");
             timer = root.Q<Label>("timer");
             banner = root.Q<Label>("banner");
@@ -72,8 +84,13 @@ namespace Trunkd
         {
             if (Root == null || match.Score == null) return;
             Root.EnableInClassList("hidden", match.Phase == RoundPhase.Menu);
-            for (int player = 0; player < pips.Length; player++) ShowPips(player);
+            for (int player = 0; player < pips.Length; player++)
+            {
+                ShowPips(player);
+                ShowNitro(player);
+            }
             ShowNames();
+            ShowSign();
             ShowTimer();
             ShowIntro();
             ShowMessage();
@@ -97,6 +114,23 @@ namespace Trunkd
                 row[i].EnableInClassList("pip--won", i < match.Score.RoundsOf(player));
         }
 
+        void ShowNitro(int player)
+        {
+            VisualElement tank = tanks[player];
+            float amount = cars[player].Nitro;
+            tank.Q(className: "nitro__fill").style.width = Length.Percent(amount * 100f);
+            tank.EnableInClassList("nitro--full", amount > 0.99f);
+            tank.EnableInClassList("nitro--burning", cars[player].IsBoosting);
+        }
+
+        void ShowSign()
+        {
+            sign.EnableInClassList("hidden", match.Phase != RoundPhase.Countdown);
+            sign.EnableInClassList("sign--high", match.IsIntro);
+            signTitle.text = match.Maps.Current.title;
+            signTagline.text = match.Maps.Current.tagline;
+        }
+
         void ShowNames()
         {
             int me = match.Role switch { MatchRole.Host => 0, MatchRole.Guest => 1, _ => -1 };
@@ -107,6 +141,8 @@ namespace Trunkd
                 cards[player].Q<Label>(className: "card__name").text = player == me ? Drivers.NameOf(player) + " (du)" : Drivers.NameOf(player);
                 cards[player].Q<Label>(className: "card__keys").text =
                     player == me ? "W A S D" : match.IsOnline ? "online" : player == 0 ? "W A S D" : "Pfeiltasten";
+                cards[player].Q<Label>(className: "card__boost").text =
+                    match.IsOnline ? player == me ? "Nitro: Leertaste" : "" : player == 0 ? "Nitro: Leertaste" : "Nitro: Strg rechts";
             }
         }
 
@@ -133,7 +169,7 @@ namespace Trunkd
                     Show("", "", -1);
                     break;
                 case RoundPhase.Countdown:
-                    Show(match.CountdownNumber.ToString(), $"Runde {match.RoundNumber}", -1);
+                    Show(match.CountdownNumber.ToString(), match.IsMatchPoint ? $"Runde {match.RoundNumber}: Matchball!" : $"Runde {match.RoundNumber}", -1);
                     break;
                 case RoundPhase.Playing:
                     Show(match.RoundTime < GoMessageTime ? "LOS!" : "", "", -1);
@@ -146,10 +182,11 @@ namespace Trunkd
                     break;
                 case RoundPhase.RoundOver:
                     Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} PUNKTET!",
-                        $"{match.Score.RoundsOf(0)} : {match.Score.RoundsOf(1)}", match.RoundWinner);
+                        (match.WonByFall ? $"{Drivers.NameOf(1 - match.RoundWinner)} ist vom Tisch gefallen   " : "")
+                        + $"{match.Score.RoundsOf(0)} : {match.Score.RoundsOf(1)}", match.RoundWinner);
                     break;
                 case RoundPhase.MatchOver:
-                    Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} GEWINNT!", "Revanche?  Enter  oder  Start / A", match.RoundWinner);
+                    Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} GEWINNT!", "Revanche?  Enter  oder  Start / Y", match.RoundWinner);
                     break;
             }
         }
@@ -164,10 +201,20 @@ namespace Trunkd
         /// <summary>Schreibt unter die Stelle des Remplers, wie gut er war.</summary>
         void OnImpact(Impact impact)
         {
-            if (Root == null || impact.Grade == HitGrade.Full) return;
-            callout.text = impact.Grade == HitGrade.Solid ? "SATT!" : "gestreift";
-            callout.EnableInClassList("callout--solid", impact.Grade == HitGrade.Solid);
-            Vector3 place = view.WorldToViewportPoint(impact.Point);
+            if (impact.Grade == HitGrade.Full) return;
+            bool solid = impact.Grade == HitGrade.Solid;
+            CallOut(solid ? "SATT!" : "gestreift", solid ? "callout--solid" : "", impact.Point);
+        }
+
+        void OnKeyTaken(WindupKey key, int _) => CallOut("AUFGEZOGEN!", "callout--key", key.transform.position);
+
+        void CallOut(string message, string look, Vector3 point)
+        {
+            if (Root == null) return;
+            callout.text = message;
+            callout.EnableInClassList("callout--solid", look == "callout--solid");
+            callout.EnableInClassList("callout--key", look == "callout--key");
+            Vector3 place = view.WorldToViewportPoint(point);
             callout.style.left = Length.Percent(Mathf.Clamp(place.x, 0.1f, 0.9f) * 100f);
             callout.style.top = Length.Percent(Mathf.Clamp(1.2f - place.y, 0.2f, 0.9f) * 100f);
             callout.AddToClassList("callout--pop");

@@ -3,6 +3,7 @@
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
         <ui:VisualElement name="flash" class="flash" picking-mode="Ignore" />
         <ui:VisualElement class="top" picking-mode="Ignore">
+            <ui:VisualElement class="player" picking-mode="Ignore">
             <ui:VisualElement class="chip">
                 <ui:VisualElement class="portrait portrait--one" />
                 <ui:VisualElement>
@@ -11,7 +12,10 @@
                 </ui:VisualElement>
                 <ui:VisualElement name="pips-one" class="pips" />
             </ui:VisualElement>
+            <ui:VisualElement name="nitro-one" class="nitro"><ui:VisualElement class="nitro__fill" /><ui:Label text="NITRO" class="nitro__label" /></ui:VisualElement>
+            </ui:VisualElement>
             <ui:Label name="timer" text="60" class="timer" />
+            <ui:VisualElement class="player player--right" picking-mode="Ignore">
             <ui:VisualElement class="chip">
                 <ui:VisualElement class="portrait portrait--two" />
                 <ui:VisualElement>
@@ -20,13 +24,19 @@
                 </ui:VisualElement>
                 <ui:VisualElement name="pips-two" class="pips" />
             </ui:VisualElement>
+            <ui:VisualElement name="nitro-two" class="nitro"><ui:VisualElement class="nitro__fill" /><ui:Label text="NITRO" class="nitro__label" /></ui:VisualElement>
+            </ui:VisualElement>
         </ui:VisualElement>
         <ui:Label name="callout" class="callout callout--gone" picking-mode="Ignore" />
         <ui:VisualElement class="center" picking-mode="Ignore">
             <ui:Label name="banner" class="banner" picking-mode="Ignore" />
             <ui:Label name="subline" class="subline" picking-mode="Ignore" />
         </ui:VisualElement>
-        <ui:Label name="skip-hint" text="Überspringen: Leertaste oder Start / Y" class="hint skip-hint hidden" picking-mode="Ignore" />
+        <ui:Label name="skip-hint" text="Überspringen: Enter oder Start / Y" class="hint skip-hint hidden" picking-mode="Ignore" />
+        <ui:VisualElement name="sign" class="sign hidden" picking-mode="Ignore">
+            <ui:Label name="sign-title" class="sign__title" />
+            <ui:Label name="sign-tagline" class="sign__tagline" />
+        </ui:VisualElement>
         <ui:VisualElement name="intro" class="intro hidden" picking-mode="Ignore">
             <ui:Label name="goal" class="goal" />
             <ui:VisualElement class="controls">
@@ -35,6 +45,7 @@
                     <ui:VisualElement>
                         <ui:Label text="Boller" class="card__name" />
                         <ui:Label text="W A S D" class="card__keys" />
+                        <ui:Label text="Nitro: Leertaste" class="card__boost" />
                     </ui:VisualElement>
                 </ui:VisualElement>
                 <ui:VisualElement name="card-two" class="card">
@@ -42,10 +53,11 @@
                     <ui:VisualElement>
                         <ui:Label text="Frieda" class="card__name" />
                         <ui:Label text="Pfeiltasten" class="card__keys" />
+                        <ui:Label text="Nitro: Strg rechts" class="card__boost" />
                     </ui:VisualElement>
                 </ui:VisualElement>
             </ui:VisualElement>
-            <ui:Label text="Heck und Nase zählen nicht. Nur streifen auch nicht." class="hint" />
+            <ui:Label text="Heck und Nase zählen nicht. Nur streifen auch nicht.&#10;Driften und goldene Schlüssel füllen das Nitro." class="hint" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

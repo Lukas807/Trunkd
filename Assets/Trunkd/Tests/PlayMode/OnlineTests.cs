@@ -141,6 +141,35 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
+        public IEnumerator Guest_TakesMap_Keys_AndFalls_FromTheHost()
+        {
+            yield return LoadAsGuest();
+            var host = new MatchState { Setup = 40, Phase = RoundPhase.Countdown, RoundNumber = 1, RoundWinner = -1, Attacker = -1, Map = 1, Keys = 0b1111 };
+            match.Follow(host);
+            Assert.AreEqual(1, match.Maps.Index);
+
+            var keys = match.GetComponent<KeyField>();
+            int taken = 0;
+            keys.Taken += (_, _) => taken++;
+            host.Phase = RoundPhase.Playing;
+            host.Keys = 0b1101;
+            match.Follow(host);
+            match.Follow(host);
+            Assert.AreEqual(0b1101, keys.Mask);
+            Assert.AreEqual(1, taken, "Einmal eingesammelt heißt einmal Glitzer.");
+
+            cars[0].ResetTo(new Vector3(30f, -6f, 0f), Quaternion.identity);
+            yield return new WaitForSeconds(0.1f);
+            Assert.AreEqual(RoundPhase.Playing, match.Phase, "Nur der Gastgeber entscheidet, wer gefallen ist.");
+            host.Phase = RoundPhase.RoundOver;
+            host.RoundWinner = 1;
+            host.ScoreTwo = 1;
+            match.Follow(host);
+            Assert.AreEqual(1, match.RoundWinner);
+            Assert.IsTrue(match.WonByFall);
+        }
+
+        [UnityTest]
         public IEnumerator LosingTheConnection_DuringTheHitMoment_ReturnsToACleanMenu()
         {
             yield return LoadAsGuest();

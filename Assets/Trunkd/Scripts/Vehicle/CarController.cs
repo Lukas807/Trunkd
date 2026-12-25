@@ -26,6 +26,8 @@ namespace Trunkd
         float throttle;
         float steer;
         bool wantsBoost;
+        /// <summary>Tank leergebrannt: Erst loslassen, dann neu zünden. Sonst stottert das Nitro beim Festhalten.</summary>
+        bool burnedOut;
         float stunLeft;
         float bumpCooldownLeft;
         float tiltedTime;
@@ -118,7 +120,7 @@ namespace Trunkd
             velocityBeforeStep = Vector3.zero;
             stunLeft = bumpCooldownLeft = tiltedTime = 0f;
             throttle = steer = 0f;
-            wantsBoost = IsBoosting = false;
+            wantsBoost = IsBoosting = burnedOut = false;
             Nitro = tuning.nitroAtStart;
         }
 
@@ -150,8 +152,9 @@ namespace Trunkd
 
         void BurnOrFillNitro(float dt)
         {
+            burnedOut = wantsBoost && (burnedOut || IsBoosting && Nitro <= 0f);
             bool hasEnough = Nitro > (IsBoosting ? 0f : tuning.nitroToIgnite);
-            IsBoosting = wantsBoost && hasEnough && stunLeft <= 0f;
+            IsBoosting = wantsBoost && !burnedOut && hasEnough && stunLeft <= 0f;
             float drift = IsGrounded ? Mathf.InverseLerp(DriftSpeed.x, DriftSpeed.y, Mathf.Abs(SidewaysSpeed)) : 0f;
             float change = IsBoosting ? -1f / tuning.nitroDuration : 1f / tuning.nitroRefill + drift / tuning.nitroDriftRefill;
             Nitro = Mathf.Clamp01(Nitro + change * dt);

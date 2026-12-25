@@ -72,8 +72,13 @@ namespace Trunkd.Tests
             yield return new WaitForSeconds(0.5f);
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
 
-            if (withGamepad) yield return Tap(GamepadButton.South);
-            else yield return Tap(Key.Enter);
+            // Erst kommt die Auswahl des Spielfelds, dann geht es los.
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.AreEqual(RoundPhase.Menu, match.Phase);
+                if (withGamepad) yield return Tap(GamepadButton.South);
+                else yield return Tap(Key.Enter);
+            }
             Assert.AreEqual(RoundPhase.Countdown, match.Phase);
             Assert.IsFalse(MenuVisible);
             Assert.IsFalse(hud.Root.ClassListContains("hidden"));
@@ -98,6 +103,7 @@ namespace Trunkd.Tests
         public IEnumerator Pause_StopsTime_AndLeadsBackToTheGameOrTheMenu([Values(false, true)] bool withGamepad)
         {
             yield return Load();
+            yield return Tap(Key.Enter);
             yield return Tap(Key.Enter);
             IEnumerator PauseKey() => withGamepad ? Tap(GamepadButton.Start) : Tap(Key.Escape);
 

@@ -19,8 +19,6 @@ public static class BuildScene
     const int GroundLayer = 6;
     const int CarLayer = 7;
     const float ArenaRadius = 16f;
-    const int BarrierSegments = 32;
-    const int BlockCount = 64;
     const string BuildPath = "Builds/Windows/Trunkd.exe";
 
     static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
@@ -33,7 +31,7 @@ public static class BuildScene
 
         ApplyProjectSettings();
         BuildMaterials();
-        foreach (string model in new[] { "Car", "CarHull", "Arena", "Effects" }) SetUpModel(model);
+        foreach (string model in new[] { "Car", "CarHull", "Arena", "Effects", "Kitchen", "Bath", "Sandbox", "Desk", "Boost" }) SetUpModel(model);
         // Die Nase zeigt nach +z. Stimmt das nicht, sind die Achsen vertauscht.
         CheckExtent("Car", "Head_Bull", new Vector3(-0.7f, 0f, -0.45f), new Vector3(0.7f, 1.2f, 0.65f), 0.15f);
         CheckExtent("Arena", "Block", new Vector3(-0.8f, 0f, -0.8f), new Vector3(0.8f, 1.6f, 0.8f), 0.15f);
@@ -142,6 +140,79 @@ public static class BuildScene
         Mat("BurstOuter", Palette.BurstOuter, 0f, 0f, 1.0f);
         Mat("BurstInner", Palette.BurstInner, 0f, 0f, 1.25f);
         Mat("Smoke", Palette.EyeWhite, 0.2f, 0f, 0.28f);
+
+        // Küchentisch
+        Mat("TableWood", Palette.TableWood, 0.55f, texture: "Grain", repeat: 0.3f);
+        Mat("Cloth", Color.white, 0.15f, texture: "Checker", repeat: 1f / 5.2f);
+        Mat("KitchenFloor", Palette.KitchenFloor, 0.6f, texture: "Tiles", repeat: 1f / 14f);
+        Mat("KitchenWall", Palette.KitchenWall, 0.1f);
+        Mat("Plate", Palette.Porcelain, 0.88f);
+        Mat("Pancake", Palette.Pancake, 0.3f);
+        Mat("PancakeEdge", Palette.PancakeEdge, 0.25f);
+        Mat("Syrup", Palette.Syrup, 0.95f);
+        Mat("Butter", Palette.Butter, 0.65f);
+        Mat("ToasterRed", Palette.ToasterRed, 0.9f);
+        Mat("Crust", Palette.Crust, 0.2f);
+        Mat("Bread", Palette.Bread, 0.15f);
+        Mat("MugYellow", Palette.MugYellow, 0.86f);
+        Mat("Coffee", Palette.Coffee, 0.9f);
+        Mat("Salt", Palette.Porcelain, 0.85f);
+        Mat("Pepper", Palette.Pepper, 0.8f);
+        Mat("Cookie", Palette.Cookie, 0.2f);
+        Mat("Choco", Palette.Choco, 0.7f);
+        Mat("Sugar", Palette.Porcelain, 0.35f);
+
+        Mat("Steel", Palette.Steel, 0.85f, 0.3f);
+
+        // Badewanne
+        Mat("Enamel", Palette.Porcelain, 0.93f);
+        Mat("TubWater", Palette.TubWater, 0.9f);
+        Mat("BathFloor", Color.white, 0.75f, texture: "TilesLight", repeat: 1f / 12f);
+        Mat("BathWall", Color.white, 0.8f, texture: "TilesLight", repeat: 1f / 12f);
+        Mat("Hole", Palette.Hole, 0.1f);
+        Mat("Foam", Palette.Foam, 0.5f, 0f, 0.12f);
+        Mat("SoapPink", Palette.SoapPink, 0.88f);
+        Mat("SoapPurple", Palette.SoapPurple, 0.88f);
+        Mat("Sponge", Palette.Sponge, 0.08f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.6f);
+        Mat("Scrub", Palette.Scrub, 0.08f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.9f);
+        Mat("Water", Palette.Water, 0.97f);
+        MakeTransparent(Materials["Water"], 0.86f);
+        Mat("WaterDust", Palette.WaterDust, 0.9f, 0f, 0.2f);
+
+        // Sandkasten
+        Mat("Sand", Palette.Sand, 0.08f, texture: "Sand", bumps: "SandNormal", repeat: 1f / 7f);
+        Mat("SandDark", Palette.SandDark, 0.08f, texture: "Sand", bumps: "SandNormal", repeat: 1f / 4f);
+        Mat("SandMound", Palette.SandMound, 0.08f, texture: "Sand", bumps: "SandNormal", repeat: 0.3f);
+        Mat("SandCake", Palette.SandCake, 0.08f, texture: "Sand", bumps: "SandNormal", repeat: 0.3f);
+        Mat("SandDust", Palette.Sand, 0.05f, 0f, 0.15f);
+        Mat("SandWood", Palette.SandWood, 0.4f, texture: "Grain", repeat: 0.35f);
+        Mat("Coral", Palette.Coral, 0.7f);
+        Mat("BucketBlue", Palette.BucketBlue, 0.75f);
+        Mat("Grass", Palette.Grass, 0.05f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.2f);
+        Mat("Blade", Palette.Blade, 0.2f);
+        Materials["Blade"].SetFloat("_Cull", (float)CullMode.Off);
+        Mat("Hedge", Palette.Hedge, 0.05f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.15f);
+        Mat("Petal", Palette.Porcelain, 0.4f);
+        Mat("PetalPink", Palette.SoapPink, 0.4f);
+        Mat("Sky", Palette.Sky, 0f, 0f, 0.45f);
+
+        // Nachtschicht
+        Mat("CuttingMat", Color.white, 0.35f, texture: "Grid", repeat: 0.25f);
+        Mat("Desk", Palette.DeskWood, 0.5f, texture: "Planks", repeat: 1f / 40f);
+        Mat("NightWall", Palette.NightWall, 0.1f);
+        Mat("KeyboardBody", Palette.KeyboardBody, 0.5f);
+        Mat("Keycap", Palette.Keycap, 0.45f);
+        Mat("NoteYellow", Palette.NoteYellow, 0.1f);
+        Mat("NotePurple", Palette.NotePurple, 0.1f);
+        Mat("RulerYellow", Palette.RulerYellow, 0.6f);
+        Mat("EraserPink", Palette.EraserPink, 0.25f);
+        Mat("NightDust", Palette.NightDust, 0.1f);
+
+        // Schlüssel und Nitro
+        Mat("Glow", Palette.Glow, 0.3f, 0f, 1.5f);
+        Mat("KeyGold", Palette.KeyGold, 0.8f, 0.6f, 0.4f);
+        Mat("FlameOuter", Palette.FlameOuter, 0f, 0f, 2.2f);
+        Mat("FlameInner", Palette.FlameInner, 0f, 0f, 2.6f);
     }
 
     // ---------- Modelle ----------
@@ -230,6 +301,38 @@ public static class BuildScene
         Materials[name] = material;
     }
 
+    static void MakeTransparent(Material material, float opacity)
+    {
+        Color color = material.GetColor("_BaseColor");
+        color.a = opacity;
+        material.SetColor("_BaseColor", color);
+        SetBlending(material);
+    }
+
+    static void SetBlending(Material material)
+    {
+        material.SetFloat("_Surface", 1f);
+        material.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        material.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        material.SetFloat("_ZWrite", 0f);
+        material.SetOverrideTag("RenderType", "Transparent");
+        material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        material.renderQueue = (int)RenderQueue.Transparent;
+    }
+
+    /// Durchscheinende Farbe ohne Licht. Farbe und Deckkraft kommen von den Partikeln oder Netzpunkten.
+    static Material Ink(string name)
+    {
+        string path = $"{Root}/Materials/{name}.mat";
+        var ink = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (ink != null) return ink;
+        ink = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+        ink.SetFloat("_Cull", (float)CullMode.Off);
+        SetBlending(ink);
+        AssetDatabase.CreateAsset(ink, path);
+        return ink;
+    }
+
     static Texture2D Picture(string name)
     {
         string path = $"{Root}/Textures/{name}.png";
@@ -306,7 +409,53 @@ public static class BuildScene
         Set(skid, "exhaust", exhaust);
         Set(skid, "contacts", Child(car.transform, "Contact L", new Vector3(-0.8f, 0f, -0.95f)), Child(car.transform, "Contact R", new Vector3(0.8f, 0f, -0.95f)));
 
+        var nitro = car.AddComponent<NitroEffects>();
+        var flames = new Object[2];
+        for (int i = 0; i < 2; i++)
+        {
+            GameObject flame = Model("Boost", "Flame", bodyRoot, new Vector3(i == 0 ? -0.32f : 0.32f, 0.66f, -1.72f));
+            flame.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            flames[i] = flame.transform;
+        }
+        Set(nitro, "car", controller);
+        Set(nitro, "look", carVisual);
+        Set(nitro, "flames", flames);
+        var glow = Child(bodyRoot, "Nitro Glow", new Vector3(0f, 1f, -2.7f)).gameObject.AddComponent<Light>();
+        glow.type = LightType.Point;
+        glow.color = Palette.FlameOuter;
+        glow.range = 8f;
+        glow.shadows = LightShadows.None;
+        Set(nitro, "glow", glow);
+        Set(nitro, "trails", NitroTrail(visual, -0.85f), NitroTrail(visual, 0.85f));
+
+        var beams = new Object[2];
+        for (int i = 0; i < 2; i++)
+        {
+            var beam = Child(bodyRoot, "Headlight " + (i + 1), new Vector3(i == 0 ? -0.475f : 0.475f, 0.95f, 1.35f)).gameObject.AddComponent<Light>();
+            beam.transform.localRotation = Quaternion.Euler(9f, i == 0 ? -5f : 5f, 0f);
+            beam.type = LightType.Spot;
+            beam.color = Palette.Lamp;
+            beam.intensity = 260f;
+            beam.range = 20f;
+            beam.spotAngle = 48f;
+            beam.innerSpotAngle = 18f;
+            beam.shadows = LightShadows.None;
+            beam.enabled = false;
+            beams[i] = beam;
+        }
+        Set(car.AddComponent<CarLights>(), "beams", beams);
+
         var carSounds = car.AddComponent<CarSounds>();
+        Set(carSounds, "look", carVisual);
+        Set(carSounds, "nitro", nitro);
+        Set(carSounds, "jet", LoopSource(car, "Jet"));
+        var voice = car.AddComponent<AudioSource>();
+        voice.playOnAwake = false;
+        voice.spatialBlend = 0f;
+        Set(carSounds, "voice", voice);
+        Set(carSounds, "ignite", Clip("Nitro"));
+        Set(carSounds, "land", Clip("Land"));
+        Set(carSounds, "splash", Clip("Splash"));
         Set(carSounds, "car", controller);
         Set(carSounds, "skid", skid);
         Set(carSounds, "motor", LoopSource(car, "Motor"));
@@ -321,10 +470,26 @@ public static class BuildScene
         return prefab;
     }
 
+    static TrailRenderer NitroTrail(Transform parent, float x)
+    {
+        var trail = Child(parent, "Nitro Trail", new Vector3(x, 0.55f, -1.25f)).gameObject.AddComponent<TrailRenderer>();
+        trail.sharedMaterial = Ink("Trail");
+        trail.time = 0.38f;
+        trail.minVertexDistance = 0.12f;
+        trail.widthCurve = AnimationCurve.EaseInOut(0f, 0.34f, 1f, 0f);
+        trail.shadowCastingMode = ShadowCastingMode.Off;
+        trail.emitting = false;
+        var gradient = new Gradient();
+        gradient.SetKeys(new[] { new GradientColorKey(Palette.FlameInner, 0f), new GradientColorKey(Palette.FlameOuter, 0.4f), new GradientColorKey(Palette.PlayerOne, 1f) },
+            new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0f, 1f) });
+        trail.colorGradient = gradient;
+        return trail;
+    }
+
     static AudioSource LoopSource(GameObject owner, string clip)
     {
         var source = owner.AddComponent<AudioSource>();
-        source.clip = AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{clip}.wav");
+        source.clip = Clip(clip);
         source.loop = true;
         source.playOnAwake = true;
         source.spatialBlend = 0f;
@@ -353,13 +518,12 @@ public static class BuildScene
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
         var rules = LoadOrCreate<MatchRules>("MatchRules");
-        BuildLight();
-        Transform arena = BuildArena(out Object[] bumpers, out ArenaWall wall);
-        BuildRoom();
-        Transform spawns = BuildSpawns();
+        BuildLight(out Light sun, out Light fill);
+        ArenaMap[] fields = BuildMaps();
+        Transform[] spawns = fields[0].spawnPoints;
 
-        GameObject one = PlaceCar(carPrefab, "Car Player 1", 1, spawns.GetChild(0));
-        GameObject two = PlaceCar(carPrefab, "Car Player 2", 2, spawns.GetChild(1));
+        GameObject one = PlaceCar(carPrefab, "Car Player 1", 1, spawns[0]);
+        GameObject two = PlaceCar(carPrefab, "Car Player 2", 2, spawns[1]);
         var cars = new Object[] { one.GetComponent<CarController>(), two.GetComponent<CarController>() };
 
         var systems = new GameObject("Systems");
@@ -367,16 +531,18 @@ public static class BuildScene
         Set(input, "cars", cars);
         var respawner = systems.AddComponent<CarRespawner>();
         Set(respawner, "cars", cars);
-        var points = new Object[spawns.childCount];
-        for (int i = 0; i < points.Length; i++) points[i] = spawns.GetChild(i);
-        Set(respawner, "spawnPoints", points);
+        var maps = systems.AddComponent<Maps>();
+        Set(maps, "maps", fields);
+        Set(maps, "cars", cars);
+        Set(maps, "sun", sun);
+        Set(maps, "fill", fill);
+        Set(respawner, "maps", maps);
         Set(respawner, "rules", rules);
 
         var shrinker = systems.AddComponent<ArenaShrinker>();
         Set(shrinker, "rules", rules);
         Set(respawner, "arena", shrinker);
-        Set(shrinker, "scaled", arena.Find("Field"), spawns);
-        Set(shrinker, "moved", bumpers);
+        Set(shrinker, "maps", maps);
 
         var hits = systems.AddComponent<HitDetector>();
         Set(hits, "rules", rules);
@@ -389,15 +555,32 @@ public static class BuildScene
         Set(match, "hits", hits);
         Set(match, "respawner", respawner);
         Set(match, "arena", shrinker);
+        Set(match, "maps", maps);
+
+        var keys = systems.AddComponent<KeyField>();
+        Set(keys, "match", match);
+        Set(keys, "maps", maps);
+        Set(keys, "cars", cars);
+        Set(keys, "rules", rules);
+        Set(match, "keys", keys);
+        var hitStop = systems.AddComponent<HitStop>();
+        Set(hitStop, "match", match);
+        Set(match, "hitStop", hitStop);
 
         PartyCamera view = BuildCamera(one.transform, two.transform);
-        BuildHud(match, hits, view.GetComponent<Camera>());
-        GameSounds sounds = BuildSounds(match, hits, bumpers, wall);
+        Set(maps, "view", view);
+        MatchHud hud = BuildHud(match, hits, view.GetComponent<Camera>());
+        Set(hud, "keys", keys);
+        Set(hud, "cars", cars);
+        GameSounds sounds = BuildSounds(match, hits);
+        Set(sounds, "maps", maps);
+        Set(sounds, "keys", keys);
         OnlineSession online = BuildOnline(match, input, cars);
         BuildMenu(match, input, sounds, online);
-        BuildBlocks(arena, shrinker, wall);
 
         SkidMarks marks = BuildSkidMarks();
+        Set(maps, "marks", marks);
+        Set(match, "marks", marks);
         foreach (GameObject car in new[] { one, two })
         {
             Set(car.GetComponent<SkidEffects>(), "marks", marks);
@@ -411,9 +594,17 @@ public static class BuildScene
         Set(impacts, "cars", one.GetComponent<CarVisual>(), two.GetComponent<CarVisual>());
         Set(impacts, "starBits", starBits);
         Set(impacts, "view", view);
+        Set(impacts, "match", match);
+        Set(impacts, "input", input);
+        Set(impacts, "maps", maps);
+        Set(impacts, "keys", keys);
+        Set(impacts, "hitStop", hitStop);
+        Set(impacts, "rings", BuildRings());
+        Set(impacts, "dust", BuildSmoke("Dust", 0.5f, 1.25f));
 
         var sequence = systems.AddComponent<HitSequence>();
         Set(sequence, "view", view);
+        Set(sequence, "hitStop", hitStop);
         Set(sequence, "sounds", sounds);
         Set(sequence, "burst", BuildBurst());
         Set(sequence, "starBits", starBits);
@@ -425,7 +616,7 @@ public static class BuildScene
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
-    static GameSounds BuildSounds(RoundManager match, HitDetector hits, Object[] bumpers, ArenaWall wall)
+    static GameSounds BuildSounds(RoundManager match, HitDetector hits)
     {
         var go = new GameObject("Sounds");
         var source = go.AddComponent<AudioSource>();
@@ -433,11 +624,9 @@ public static class BuildScene
         source.spatialBlend = 0f;
         var sounds = go.AddComponent<GameSounds>();
         Set(sounds, "clips", System.Array.ConvertAll(System.Enum.GetNames(typeof(Sfx)),
-            name => (Object)AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{name}.wav")));
+            name => (Object)Clip(name)));
         Set(sounds, "match", match);
         Set(sounds, "hits", hits);
-        Set(sounds, "bumpers", System.Array.ConvertAll(bumpers, b => (Object)((Transform)b).GetComponent<Bumper>()));
-        Set(sounds, "wall", wall);
         return sounds;
     }
 
@@ -517,6 +706,29 @@ public static class BuildScene
         return particles;
     }
 
+    /// Flache Ringe, die am Boden auseinanderlaufen. Die Größe gibt der Aufrufer vor.
+    static ParticleSystem BuildRings()
+    {
+        ParticleSystem particles = NewParticles("Rings", "Confetti", ModelMesh("Boost", "Shock"));
+        particles.GetComponent<ParticleSystemRenderer>().sharedMaterial = Ink("Ring");
+        ParticleSystem.MainModule main = particles.main;
+        main.startLifetime = 0.4f;
+        main.startSpeed = 0f;
+        main.startColor = Palette.Light;
+        main.maxParticles = 40;
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.enabled = false;
+        ParticleSystem.SizeOverLifetimeModule size = particles.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0f, 0.15f, 0f, 3.2f), new Keyframe(1f, 1f, 0f, 0f)));
+        var fade = new Gradient();
+        fade.SetKeys(new[] { new GradientColorKey(Color.white, 0f) }, new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) });
+        ParticleSystem.ColorOverLifetimeModule color = particles.colorOverLifetime;
+        color.enabled = true;
+        color.color = fade;
+        return particles;
+    }
+
     static Transform BuildBurst()
     {
         var burst = new GameObject("Burst");
@@ -526,24 +738,9 @@ public static class BuildScene
 
     static SkidMarks BuildSkidMarks()
     {
-        const string path = Root + "/Materials/SkidMarks.mat";
-        var ink = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (ink == null)
-        {
-            ink = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
-            ink.SetFloat("_Surface", 1f);
-            ink.SetFloat("_Cull", (float)CullMode.Off);
-            ink.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
-            ink.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
-            ink.SetFloat("_ZWrite", 0f);
-            ink.SetOverrideTag("RenderType", "Transparent");
-            ink.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            ink.renderQueue = (int)RenderQueue.Transparent;
-            AssetDatabase.CreateAsset(ink, path);
-        }
         var marks = new GameObject("Skid Marks", typeof(MeshFilter), typeof(MeshRenderer)).AddComponent<SkidMarks>();
         var renderer = marks.GetComponent<MeshRenderer>();
-        renderer.sharedMaterial = ink;
+        renderer.sharedMaterial = Ink("SkidMarks");
         renderer.shadowCastingMode = ShadowCastingMode.Off;
         return marks;
     }
@@ -593,7 +790,7 @@ public static class BuildScene
             new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(startsAt, 1f, 0f, 0f), new Keyframe(1f, 0f)));
     }
 
-    static void BuildHud(RoundManager match, HitDetector hits, Camera view)
+    static MatchHud BuildHud(RoundManager match, HitDetector hits, Camera view)
     {
         const string path = Root + "/UI/PanelSettings.asset";
         var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(path);
@@ -612,6 +809,7 @@ public static class BuildScene
         Set(hud, "match", match);
         Set(hud, "hits", hits);
         Set(hud, "view", view);
+        return hud;
     }
 
     static OnlineSession BuildOnline(RoundManager match, PlayerInputHub input, Object[] cars)
@@ -718,9 +916,9 @@ public static class BuildScene
         return window ? Palette.Sun.linear * 1.7f : lamp ? Palette.Sun.linear * 2f : room;
     }
 
-    static void BuildLight()
+    static void BuildLight(out Light sun, out Light fill)
     {
-        var sun = new GameObject("Sun").AddComponent<Light>();
+        sun = new GameObject("Sun").AddComponent<Light>();
         sun.type = LightType.Directional;
         sun.color = Palette.Sun;
         sun.intensity = 1.55f;
@@ -728,7 +926,7 @@ public static class BuildScene
         sun.transform.rotation = Quaternion.Euler(52f, -48f, 0f);
 
         // Schwaches Gegenlicht ohne Schatten, damit die Rückseiten in der Nahaufnahme nicht absaufen.
-        var fill = new GameObject("Fill Light").AddComponent<Light>();
+        fill = new GameObject("Fill Light").AddComponent<Light>();
         fill.type = LightType.Directional;
         fill.color = Palette.Cream;
         fill.intensity = 0.4f;
@@ -746,55 +944,528 @@ public static class BuildScene
         RenderSettings.customReflectionTexture = BuildReflection();
     }
 
-    static Transform BuildArena(out Object[] bumpers, out ArenaWall wall)
+    // ---------- Spielfelder ----------
+
+    static ArenaMap[] BuildMaps()
     {
-        var arena = new GameObject("Arena");
-        Transform ground = Child(arena.transform, "Ground", Vector3.zero);
-        ground.gameObject.layer = GroundLayer;
-        var groundBox = ground.gameObject.AddComponent<BoxCollider>();
-        groundBox.center = Vector3.down;
-        groundBox.size = new Vector3(160f, 2f, 160f);
-        Model("Arena", "Rug", ground, new Vector3(0f, -0.012f, 0f));
-
-        // Alles unter Field rückt beim Schrumpfen nach innen.
-        Transform field = Child(arena.transform, "Field", Vector3.zero);
-        wall = BuildBarrier(field);
-
-        bumpers = new Object[3];
-        for (int i = 0; i < 3; i++)
-        {
-            Vector3 position = Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0f, 6.5f);
-            var bumper = new GameObject("Stacker " + (i + 1)) { layer = GroundLayer };
-            bumper.transform.SetParent(arena.transform);
-            bumper.transform.localPosition = position;
-            var hitbox = bumper.AddComponent<CapsuleCollider>();
-            hitbox.radius = 0.9f;
-            hitbox.height = 4f;
-            hitbox.center = new Vector3(0f, 0.6f, 0f);
-            GameObject look = Model("Arena", "Stacker", bumper.transform, Vector3.zero);
-            Set(bumper.AddComponent<Bumper>(), "visual", look.transform);
-            bumpers[i] = bumper.transform;
-        }
-        return arena.transform;
+        var all = new[] { BuildPlayroom(), BuildKitchen(), BuildBath(), BuildSandbox(), BuildDesk() };
+        // Im Editor ist wie im Spiel nur das erste zu sehen.
+        for (int i = 1; i < all.Length; i++) all[i].gameObject.SetActive(false);
+        return all;
     }
 
-    /// Unsichtbare Wand aus Quadern. Die Bauklötze davor setzt BuildBlocks.
-    static ArenaWall BuildBarrier(Transform field)
+    /// Leeres Spielfeld mit unsichtbarer Bande und Startplätzen. Alles unter "Items" rückt beim Schrumpfen nach innen.
+    static ArenaMap NewMap(string name, string title, string tagline, ArenaOutline outline, out Transform items, params Vector3[] starts)
+    {
+        var map = new GameObject(name).AddComponent<ArenaMap>();
+        map.title = title;
+        map.tagline = tagline;
+        map.outline = outline;
+        Transform field = Child(map.transform, "Field", Vector3.zero);
+        map.wall = BuildBarrier(field, map);
+
+        Transform spawns = Child(map.transform, "SpawnPoints", Vector3.zero);
+        map.spawnPoints = new Transform[starts.Length];
+        for (int i = 0; i < starts.Length; i++)
+        {
+            map.spawnPoints[i] = Child(spawns, "Spawn " + (i + 1), starts[i] + Vector3.up * 0.1f);
+            map.spawnPoints[i].rotation = Quaternion.LookRotation(-starts[i]);
+        }
+        map.scaled = new[] { field, spawns };
+        items = Child(map.transform, "Items", Vector3.zero);
+        items.gameObject.layer = GroundLayer;
+        return map;
+    }
+
+    /// Trägt alles ein, was inzwischen auf dem Spielfeld liegt.
+    static ArenaMap Finish(ArenaMap map, Transform items)
+    {
+        map.bumpers = items.GetComponentsInChildren<Bumper>();
+        map.keys = items.GetComponentsInChildren<WindupKey>();
+        map.patches = items.GetComponentsInChildren<GroundPatch>();
+        map.foam = items.GetComponentsInChildren<FoamPuff>();
+        map.drain = items.GetComponentInChildren<Drain>();
+        map.moved = new Transform[items.childCount];
+        for (int i = 0; i < items.childCount; i++) map.moved[i] = items.GetChild(i);
+        return map;
+    }
+
+    /// Unsichtbare Wand aus Quadern entlang des Umrisses.
+    static ArenaWall BuildBarrier(Transform field, ArenaMap map)
     {
         Transform barrier = Child(field, "Barrier", Vector3.zero);
         var body = barrier.gameObject.AddComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
         PhysicsMaterial slippery = LoadOrCreateSlippery();
-        float width = 2f * (ArenaRadius + 2f) * Mathf.Tan(Mathf.PI / BarrierSegments);
-        for (int i = 0; i < BarrierSegments; i++)
+        List<Vector3> points = OutlinePoints(map.outline);
+        for (int i = 0; i < points.Count; i++)
         {
-            Transform part = Child(barrier, "Wall " + (i + 1), Vector3.zero);
-            part.localRotation = Quaternion.Euler(0f, 360f / BarrierSegments * i, 0f);
-            // Viel höher und dicker als ein Klotz, damit niemand darüber oder hindurch fliegt.
-            Box(part.gameObject, slippery, new Vector3(0f, 4f, ArenaRadius + 1f), new Vector3(width, 10f, 2f));
+            Vector3 from = points[i], along = points[(i + 1) % points.Count] - from;
+            Transform part = Child(barrier, "Wall " + (i + 1), from + along / 2f);
+            // Der Umriss läuft im Uhrzeigersinn, außen ist also links.
+            part.localRotation = Quaternion.LookRotation(Vector3.Cross(along, Vector3.up));
+            // Viel höher und dicker als die sichtbare Bande, damit niemand darüber oder hindurch fliegt.
+            Box(part.gameObject, slippery, new Vector3(0f, 4f, 1f), new Vector3(along.magnitude + 0.5f, 10f, 2f));
         }
-        return barrier.gameObject.AddComponent<ArenaWall>();
+        var wall = barrier.gameObject.AddComponent<ArenaWall>();
+        Set(wall, "map", map);
+        return wall;
+    }
+
+    /// Eckpunkte des Umrisses im Uhrzeigersinn, jede runde Ecke in acht Stücken.
+    static List<Vector3> OutlinePoints(ArenaOutline outline)
+    {
+        const int steps = 8;
+        var points = new List<Vector3>();
+        for (int corner = 0; corner < 4; corner++)
+        {
+            float x = corner < 2 ? 1f : -1f, z = corner == 0 || corner == 3 ? 1f : -1f;
+            var center = new Vector3(x * (outline.halfSize.x - outline.corner), 0f, z * (outline.halfSize.y - outline.corner));
+            for (int i = 0; i <= steps; i++)
+            {
+                Vector3 point = center + Quaternion.Euler(0f, 90f * (corner + (float)i / steps), 0f) * Vector3.forward * outline.corner;
+                if (points.Count == 0 || Vector3.Distance(points[points.Count - 1], point) > 0.01f) points.Add(point);
+            }
+        }
+        if (Vector3.Distance(points[0], points[points.Count - 1]) < 0.01f) points.RemoveAt(points.Count - 1);
+        return points;
+    }
+
+    /// Sichtbare Bande aus vielen gleichen Teilen.
+    static void BuildRing(ArenaMap map, float spacing, float offset, bool onlyWhenShrinking, float jitter, System.Func<Transform, int, GameObject> make)
+    {
+        int count = Mathf.RoundToInt((map.outline.Perimeter + 2f * Mathf.PI * offset) / spacing / 2f) * 2;
+        var random = new System.Random(7);
+        Transform root = Child(map.transform, "Ring", Vector3.zero);
+        root.gameObject.layer = 0;
+        var parts = new Object[count];
+        for (int i = 0; i < count; i++)
+        {
+            Vector2 point = map.outline.PointAt((float)i / count, out Vector2 outward) + outward * offset;
+            GameObject part = make(root, i);
+            float turn = Mathf.Atan2(outward.x, outward.y) * Mathf.Rad2Deg + ((float)random.NextDouble() * 2f - 1f) * jitter;
+            part.transform.SetLocalPositionAndRotation(new Vector3(point.x, 0f, point.y), Quaternion.Euler(0f, turn, 0f));
+            if (onlyWhenShrinking) part.transform.localScale = Vector3.zero;
+            parts[i] = part.transform;
+        }
+        var ring = root.gameObject.AddComponent<BlockRing>();
+        Set(ring, "map", map);
+        Set(ring, "blocks", parts);
+        SetFloat(ring, "offset", offset);
+        SetInt(ring, "onlyWhenShrinking", onlyWhenShrinking ? 1 : 0);
+    }
+
+    static Transform FlatGround(ArenaMap map)
+    {
+        Transform ground = Child(map.transform, "Ground", Vector3.zero);
+        ground.gameObject.layer = GroundLayer;
+        var box = ground.gameObject.AddComponent<BoxCollider>();
+        box.center = Vector3.down;
+        box.size = new Vector3(160f, 2f, 160f);
+        return ground;
+    }
+
+    static Transform Item(Transform items, string name, Vector3 position, float turn = 0f)
+    {
+        Transform item = Child(items, name, position);
+        item.localRotation = Quaternion.Euler(0f, turn, 0f);
+        return item;
+    }
+
+    /// Hindernis, das Autos wegschleudert. round: Zylinder mit size.x als Durchmesser, sonst Quader.
+    static Bumper Obstacle(Transform items, string file, string part, Vector3 position, float turn, Vector3 size, bool round,
+        float launch, Sfx sound, params (string from, string to)[] paint)
+    {
+        Transform item = Item(items, part, position, turn);
+        if (round) AddHull(item.gameObject, Cylinder(size.x / 2f, size.y));
+        else Box(item.gameObject, null, Vector3.up * (size.y / 2f), size);
+        GameObject look = Model(file, part, item, Vector3.zero);
+        Repaint(look, paint);
+        var bumper = item.gameObject.AddComponent<Bumper>();
+        Set(bumper, "visual", look.transform);
+        SetFloat(bumper, "launchSpeed", launch);
+        SetFloat(bumper, "popScale", Mathf.Min(0.3f, 0.7f / size.x));
+        SetInt(bumper, "sound", (int)sound);
+        return bumper;
+    }
+
+    static void AddHull(GameObject owner, Mesh mesh)
+    {
+        var hull = owner.AddComponent<MeshCollider>();
+        hull.sharedMesh = mesh;
+        hull.convex = true;
+    }
+
+    /// Liegt nur herum, ohne Kollision.
+    static GameObject Decoration(Transform parent, string file, string part, Vector3 position, Quaternion turn, float size = 1f, params (string from, string to)[] paint)
+    {
+        GameObject prop = Model(file, part, parent, position);
+        prop.transform.localRotation = turn;
+        prop.transform.localScale = Vector3.one * size;
+        Repaint(prop, paint);
+        return prop;
+    }
+
+    static void BuildKeys(Transform items, params Vector3[] places)
+    {
+        foreach (Vector3 place in places)
+        {
+            Transform item = Item(items, "Key", place);
+            Transform key = Child(item, "Turning", Vector3.up * 1.35f), halo = Child(item, "Halo", Vector3.zero);
+            GameObject gold = Model("Boost", "Pickup_Key", key, Vector3.zero);
+            gold.transform.localScale = Vector3.one * 1.45f;
+            Repaint(gold, ("Gold", "KeyGold"));
+            Model("Boost", "Halo", halo, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+            var pickup = item.gameObject.AddComponent<WindupKey>();
+            Set(pickup, "key", key);
+            Set(pickup, "halo", halo);
+        }
+    }
+
+    /// Zerlaufene Pfütze. Dieselben Radien bestimmen Aussehen und Wirkung.
+    static void Puddle(Transform items, PatchKind kind, Vector3 position, float radius, int seed)
+    {
+        const int count = 48;
+        var random = new System.Random(seed);
+        var radii = new float[count];
+        float[] shift = { (float)random.NextDouble() * 6.3f, (float)random.NextDouble() * 6.3f, (float)random.NextDouble() * 6.3f };
+        for (int i = 0; i < count; i++)
+        {
+            float a = 2f * Mathf.PI * i / count;
+            radii[i] = radius * (1f + 0.13f * Mathf.Sin(2f * a + shift[0]) + 0.08f * Mathf.Sin(3f * a + shift[1]) + 0.05f * Mathf.Sin(5f * a + shift[2]));
+        }
+        Transform item = Item(items, kind + " Puddle", position);
+        var patch = item.gameObject.AddComponent<GroundPatch>();
+        patch.kind = kind;
+        patch.radii = radii;
+
+        // Drei Ringe: außen auf dem Boden, dann steil hoch, dann fast flach bis zur Mitte.
+        var rings = new[] { (shrink: 0f, height: 0.035f), (shrink: 0.12f, height: 0.09f), (shrink: 0.5f, height: 0.11f) };
+        var vertices = new List<Vector3>();
+        var triangles = new List<int>();
+        foreach ((float shrink, float height) in rings)
+            for (int i = 0; i < count; i++)
+                vertices.Add(Quaternion.Euler(0f, 360f * i / count, 0f) * Vector3.forward * (radii[i] - shrink) + Vector3.up * height);
+        vertices.Add(Vector3.up * 0.115f);
+        for (int ring = 0; ring < rings.Length; ring++)
+            for (int i = 0; i < count; i++)
+            {
+                int a = ring * count + i, b = ring * count + (i + 1) % count;
+                if (ring == rings.Length - 1) triangles.AddRange(new[] { a, b, vertices.Count - 1 });
+                else triangles.AddRange(new[] { a, b, a + count, b, b + count, a + count });
+            }
+        item.gameObject.AddComponent<MeshFilter>().sharedMesh = SaveMesh($"Puddle_{seed}", vertices, triangles);
+        var renderer = item.gameObject.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = Materials[kind == PatchKind.Water ? "Water" : "Syrup"];
+        renderer.shadowCastingMode = ShadowCastingMode.Off;
+    }
+
+    static Mesh Cylinder(float radius, float height)
+    {
+        var points = new List<Vector3>();
+        for (int i = 0; i < 24; i++) points.Add(Quaternion.Euler(0f, 15f * i, 0f) * Vector3.forward * radius);
+        return Prism(System.FormattableString.Invariant($"Cylinder_{radius:0.##}_{height:0.##}"), points, 0f, height);
+    }
+
+    /// Körper über einem Umriss im Uhrzeigersinn, nur als Kollisionsform gedacht.
+    static Mesh Prism(string name, List<Vector3> outline, float bottom, float top)
+    {
+        int count = outline.Count;
+        var vertices = new List<Vector3>();
+        foreach (Vector3 point in outline) vertices.Add(point + Vector3.up * bottom);
+        foreach (Vector3 point in outline) vertices.Add(point + Vector3.up * top);
+        var triangles = new List<int>();
+        for (int i = 0; i < count; i++)
+        {
+            int next = (i + 1) % count;
+            triangles.AddRange(new[] { i, next, i + count, next, next + count, i + count });
+            if (i > 0 && next > 0) triangles.AddRange(new[] { count, count + i, count + next, 0, next, i });
+        }
+        return SaveMesh(name, vertices, triangles);
+    }
+
+    static Mesh SaveMesh(string name, List<Vector3> vertices, List<int> triangles, List<Vector2> uv = null)
+    {
+        string path = $"{Root}/Models/{name}.asset";
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (mesh == null)
+        {
+            mesh = new Mesh();
+            AssetDatabase.CreateAsset(mesh, path);
+        }
+        mesh.Clear();
+        mesh.SetVertices(vertices);
+        if (uv != null) mesh.SetUVs(0, uv);
+        mesh.SetTriangles(triangles, 0);
+        mesh.RecalculateNormals();
+        if (uv != null) mesh.RecalculateTangents();
+        mesh.RecalculateBounds();
+        EditorUtility.SetDirty(mesh);
+        return mesh;
+    }
+
+    /// Boden und vier Wände der Umgebung, reine Kulisse.
+    static void Surround(ArenaMap map, string floor, string wall, float half, float floorHeight, float wallHeight)
+    {
+        GameObject ground = Panel(map.transform, floor, new Vector3(0f, floorHeight, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(half * 2f, half * 2f), floor);
+        ground.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        for (int i = 0; i < 4; i++)
+        {
+            Quaternion turn = Quaternion.Euler(0f, 90f * i, 0f);
+            Panel(map.transform, wall, turn * new Vector3(0f, floorHeight + wallHeight / 2f, half), turn, new Vector2(half * 2f, wallHeight), wall)
+                .GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        }
+    }
+
+    /// Eigener Bildlook eines Spielfelds, gilt nur, solange es zu sehen ist.
+    static void BuildMood(ArenaMap map, string profileName)
+    {
+        var mood = Child(map.transform, profileName, Vector3.zero).gameObject.AddComponent<Volume>();
+        mood.isGlobal = true;
+        mood.priority = 0.5f;
+        mood.sharedProfile = LoadOrCreateProfile(profileName, profile =>
+        {
+            if (profileName == "DayLook")
+            {
+                // Ohne Tonemapping bleiben Weiß und kräftige Farben so sauber wie auf den Vorlagen.
+                Add<Tonemapping>(profile, t => t.mode.Override(TonemappingMode.None));
+                return;
+            }
+            Add<Bloom>(profile, b => { b.intensity.Override(1.2f); b.threshold.Override(0.95f); });
+            Add<Vignette>(profile, v => v.intensity.Override(0.34f));
+        });
+    }
+
+    static AudioClip Clip(string name) => AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{name}.wav");
+
+    static MapLook NewLook(string dust, Color skid, string skidSound = "Skid") => new MapLook
+    {
+        sunColor = Palette.Sun, sunIntensity = 1.55f, fillColor = Palette.Cream, fillIntensity = 0.4f,
+        ambientTop = Palette.AmbientTop, ambientMiddle = Palette.AmbientMid, ambientGround = Palette.AmbientGround,
+        background = Palette.Wall, dust = Materials[dust], skidColor = skid, skidSound = Clip(skidSound)
+    };
+
+    static ArenaMap BuildPlayroom()
+    {
+        ArenaMap map = NewMap("Playroom", "Spielzimmer", "Drei Ringtürme, viel Teppich, keine Ausreden.", new ArenaOutline(ArenaRadius, ArenaRadius, ArenaRadius), out Transform items,
+            new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f));
+        map.look = NewLook("Smoke", Palette.SkidOnRug);
+        Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -0.012f, 0f));
+        for (int i = 0; i < 3; i++)
+        {
+            Transform item = Item(items, "Stacker " + (i + 1), Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0f, 6.5f));
+            var hitbox = item.gameObject.AddComponent<CapsuleCollider>();
+            hitbox.radius = 0.9f;
+            hitbox.height = 4f;
+            hitbox.center = new Vector3(0f, 0.6f, 0f);
+            Set(item.gameObject.AddComponent<Bumper>(), "visual", Model("Arena", "Stacker", item, Vector3.zero).transform);
+        }
+        BuildKeys(items, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -12.2f), new Vector3(0f, 0f, 12.2f));
+        BuildRing(map, 1.654f, 0.85f, false, 7f, (root, i) => NewBlock(root, Vector3.zero, 0f, BlockColors[(i * 2 + i / 5) % BlockColors.Length]));
+        BuildRoom(map.transform);
+        return Finish(map, items);
+    }
+
+    static ArenaMap BuildKitchen()
+    {
+        ArenaMap map = NewMap("Kitchen Table", "Küchentisch", "Runter vom Tisch, raus aus der Runde.", new ArenaOutline(21f, 15f, 7f), out Transform items,
+            new Vector3(-15f, 0f, -1.5f), new Vector3(15f, 0f, -1.5f), new Vector3(0f, 0f, -11f));
+        map.openEdge = true;
+        map.shrinksObstacles = true;
+        map.look = NewLook("Smoke", Palette.SkidOnRug);
+        map.look.sunAngles = new Vector2(50f, -35f);
+        map.look.sunColor = Palette.KitchenSun;
+        map.look.sunIntensity = 0.95f;
+        map.look.fillIntensity = 0.12f;
+        map.look.ambientTop = Palette.KitchenTop;
+        map.look.ambientMiddle = Palette.KitchenMiddle;
+        map.look.ambientGround = Palette.KitchenGround;
+        BuildMood(map, "DayLook");
+        map.look.background = Palette.KitchenWall;
+
+        Transform top = Child(map.transform, "Table Top", Vector3.zero);
+        top.gameObject.layer = GroundLayer;
+        AddHull(top.gameObject, Prism("Table_Hull", OutlinePoints(map.outline), -1.9f, 0f));
+        Model("Kitchen", "Table", top, Vector3.zero);
+        Transform floor = Child(map.transform, "Floor", new Vector3(0f, -17f, 0f));
+        floor.gameObject.layer = GroundLayer;
+        floor.gameObject.AddComponent<BoxCollider>().size = new Vector3(160f, 2f, 160f);
+        Surround(map, "KitchenFloor", "KitchenWall", 60f, -16f, 70f);
+
+        Obstacle(items, "Kitchen", "Pancakes", Vector3.zero, 0f, new Vector3(8.6f, 1.6f, 8.6f), true, 9f, Sfx.Boing);
+        Bumper toaster = Obstacle(items, "Kitchen", "Toaster", new Vector3(-10.5f, 0f, 9.6f), -14f, new Vector3(8.6f, 5f, 4.6f), false, 10f, Sfx.Toast);
+        var slices = new Object[2];
+        for (int i = 0; i < 2; i++) slices[i] = Model("Kitchen", "Toast", toaster.transform.GetChild(0), new Vector3(-0.2f, 2.9f, i == 0 ? -0.85f : 0.85f)).transform;
+        var jumper = toaster.gameObject.AddComponent<Toaster>();
+        Set(jumper, "bumper", toaster);
+        Set(jumper, "slices", slices);
+        Obstacle(items, "Kitchen", "Mug", new Vector3(8.6f, 0f, 10.8f), -30f, new Vector3(4.4f, 4f, 4.4f), true, 9f, Sfx.Boing);
+        Obstacle(items, "Kitchen", "Shaker", new Vector3(13.4f, 0f, 9f), 0f, new Vector3(2.5f, 3.6f, 2.5f), true, 9f, Sfx.Boing, ("Chrome", "Steel"));
+        Obstacle(items, "Kitchen", "Shaker", new Vector3(16.4f, 0f, 6.6f), 0f, new Vector3(2.5f, 3.6f, 2.5f), true, 9f, Sfx.Boing, ("Salt", "Pepper"), ("Chrome", "Steel"));
+        foreach ((float x, float z, float turn) in new[] { (-17f, 4.2f, 0f), (-13f, -9.8f, 70f), (6.5f, -11.3f, 160f) })
+            Obstacle(items, "Kitchen", "Cookie", new Vector3(x, 0f, z), turn, new Vector3(3.1f, 0.65f, 3.1f), true, 6f, Sfx.Boing);
+        Decoration(items, "Kitchen", "Fork", new Vector3(16.4f, 0.02f, -7.5f), Quaternion.Euler(0f, 14f, 0f), 1f, ("Chrome", "Steel"));
+        Puddle(items, PatchKind.Syrup, new Vector3(8f, 0f, 4.2f), 2.7f, 11);
+        Puddle(items, PatchKind.Syrup, new Vector3(-7.6f, 0f, -5.2f), 2.3f, 12);
+        BuildKeys(items, new Vector3(0f, 0f, 9.5f), new Vector3(0f, 0f, -7.6f), new Vector3(-18.4f, 0f, -6f), new Vector3(18.6f, 0f, 2.2f));
+        BuildRing(map, 1.62f, 0.85f, true, 9f, (root, _) => Model("Kitchen", "Sugar", root, Vector3.zero));
+        return Finish(map, items);
+    }
+
+    static ArenaMap BuildBath()
+    {
+        ArenaMap map = NewMap("Bathtub", "Badewanne", "Nass ist glatt. Und der Abfluss zieht.", new ArenaOutline(21f, 14f, 14f), out Transform items,
+            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(0f, 0f, -10.5f));
+        map.shrinksObstacles = true;
+        map.look = NewLook("WaterDust", Palette.SkidOnWater);
+        map.look.sunColor = Palette.BathSun;
+        map.look.sunIntensity = 0.8f;
+        map.look.fillIntensity = 0.1f;
+        BuildMood(map, "DayLook");
+        map.look.ambientTop = Palette.BathTop;
+        map.look.ambientMiddle = Palette.BathMiddle;
+        map.look.ambientGround = Palette.BathGround;
+        map.look.background = Palette.BathWall;
+
+        Model("Bath", "Tub", FlatGround(map), Vector3.zero);
+        Surround(map, "BathFloor", "BathWall", 46f, -7f, 50f);
+        Decoration(map.transform, "Bath", "Faucet", new Vector3(0f, 4.7f, 18.2f), Quaternion.identity, 1f, ("Chrome", "Steel"));
+
+        Transform drain = Item(items, "Drain", Vector3.zero);
+        Repaint(Model("Bath", "Drain", drain, Vector3.zero), ("Chrome", "Steel"));
+        GameObject swirl = Model("Bath", "Swirl", drain, Vector3.zero);
+        swirl.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        Set(drain.gameObject.AddComponent<Drain>(), "swirl", swirl.transform);
+
+        Obstacle(items, "Bath", "Soap", new Vector3(-7f, 0f, -8.6f), 25f, new Vector3(4.9f, 1.8f, 2.9f), false, 11f, Sfx.Boing);
+        Obstacle(items, "Bath", "Soap", new Vector3(7.4f, 0f, 8.4f), 30f, new Vector3(4.9f, 1.8f, 2.9f), false, 11f, Sfx.Boing, ("SoapPink", "SoapPurple"));
+        Obstacle(items, "Bath", "Sponge", new Vector3(-3.2f, 0f, 10f), -10f, new Vector3(6.1f, 3.2f, 3.9f), false, 13f, Sfx.Boing);
+        Puddle(items, PatchKind.Water, new Vector3(-11.8f, 0f, 6.3f), 3f, 21);
+        Puddle(items, PatchKind.Water, new Vector3(10.4f, 0f, -6.8f), 3.2f, 22);
+        Puddle(items, PatchKind.Water, new Vector3(14.8f, 0f, 5.4f), 2.3f, 23);
+        foreach ((float x, float z, float turn) in new[] { (-14.8f, -6f, 0f), (2.4f, -11f, 120f), (17.4f, -3.6f, 200f), (-17.4f, 3.4f, 60f) })
+        {
+            GameObject heap = Model("Bath", "Foam_Big", Item(items, "Foam", new Vector3(x, 0f, z), turn), Vector3.zero);
+            Set(heap.AddComponent<FoamPuff>(), "map", map);
+        }
+        BuildKeys(items, new Vector3(0f, 0f, 6f), new Vector3(0f, 0f, -6f), new Vector3(-11.8f, 0f, 6.3f), new Vector3(10.4f, 0f, -6.8f));
+        BuildRing(map, 1.75f, 0.7f, true, 180f, (root, _) => Model("Bath", "Foam_Small", root, Vector3.zero));
+        return Finish(map, items);
+    }
+
+    static ArenaMap BuildSandbox()
+    {
+        ArenaMap map = NewMap("Sandbox", "Sandkasten", "Tiefer Sand bremst. Bleib in den Spuren.", new ArenaOutline(21f, 14.5f, 1.5f), out Transform items,
+            new Vector3(-13.2f, 0f, 0f), new Vector3(13.2f, 0f, 0f), new Vector3(0f, 0f, -11.5f));
+        // Beide starten in der festen Spur und fahren im Uhrzeigersinn um die Burg.
+        map.spawnPoints[0].rotation = Quaternion.identity;
+        map.spawnPoints[1].rotation = Quaternion.Euler(0f, 180f, 0f);
+        map.shrinksObstacles = true;
+        map.look = NewLook("SandDust", Palette.SkidOnSand, "Sand");
+        map.look.alwaysLeavesTracks = true;
+        map.look.trackLifetime = 18f;
+        map.look.sunIntensity = 1f;
+        map.look.fillIntensity = 0.1f;
+        BuildMood(map, "DayLook");
+        map.look.sunAngles = new Vector2(48f, -40f);
+        map.look.ambientTop = Palette.GardenTop;
+        map.look.ambientMiddle = Palette.GardenMiddle;
+        map.look.ambientGround = Palette.GardenGround;
+        map.look.background = Palette.Sky;
+
+        Transform ground = FlatGround(map);
+        Panel(ground, "SandFloor", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), new Vector2(43f, 30f), "Sand");
+        Model("Sandbox", "Ruts", ground, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        Model("Sandbox", "Frame", map.transform, Vector3.zero);
+        Model("Sandbox", "Lawn", map.transform, Vector3.zero);
+        Surround(map, "Grass", "Sky", 60f, -0.25f, 60f);
+        for (int i = 0; i < 4; i++)
+        {
+            Quaternion turn = Quaternion.Euler(0f, 90f * i, 0f);
+            Panel(map.transform, "Hedge", turn * new Vector3(0f, 4f, 50f), turn, new Vector2(110f, 9f), "Hedge");
+        }
+        map.sand = map.gameObject.AddComponent<SandField>();
+
+        Obstacle(items, "Sandbox", "Castle", Vector3.zero, 0f, new Vector3(7.8f, 3f, 7.8f), false, 9f, Sfx.Thud);
+        Bumper bucket = Obstacle(items, "Sandbox", "Bucket", new Vector3(-16.6f, 0f, 9.8f), 320f, new Vector3(5f, 4.4f, 4.7f), false, 9f, Sfx.Boing);
+        bucket.name = "Bucket";
+        Obstacle(items, "Sandbox", "Shovel", new Vector3(13.6f, 0f, -12.4f), 6f, new Vector3(9f, 0.7f, 1.2f), false, 6f, Sfx.Boing);
+        Obstacle(items, "Sandbox", "Mold", new Vector3(4.6f, 0f, 11.9f), 10f, new Vector3(3f, 1f, 3f), true, 8f, Sfx.Boing);
+        Obstacle(items, "Sandbox", "Mold", new Vector3(-6f, 0f, -12f), 40f, new Vector3(3f, 1f, 3f), true, 8f, Sfx.Boing, ("ToyGreen", "ToyRed"));
+        foreach (Vector3 place in new[] { new Vector3(-9.3f, 0f, -6.1f), new Vector3(9.3f, 0f, 6.1f) })
+        {
+            Transform mound = Item(items, "Mound", place);
+            GameObject look = Model("Sandbox", "Mound", mound, Vector3.zero);
+            Repaint(look, ("Sand", "SandMound"));
+            mound.gameObject.AddComponent<MeshCollider>().sharedMesh = look.GetComponent<MeshFilter>().sharedMesh;
+        }
+        Puddle(items, PatchKind.Water, new Vector3(9.4f, 0f, -6f), 2.4f, 31);
+        Puddle(items, PatchKind.Water, new Vector3(-9.4f, 0f, 6f), 2.2f, 32);
+        BuildKeys(items, new Vector3(0f, 0f, 8.6f), new Vector3(0f, 0f, -8.6f), new Vector3(-17.6f, 0f, -10.8f), new Vector3(17.6f, 0f, 10.8f));
+        BuildRing(map, 1.85f, 0.9f, true, 30f, (root, _) => Model("Sandbox", "Sand_Cake", root, Vector3.zero));
+        return Finish(map, items);
+    }
+
+    static ArenaMap BuildDesk()
+    {
+        ArenaMap map = NewMap("Night Shift", "Nachtschicht", "Deine Lampen verraten dich.", new ArenaOutline(20f, 14f, 4f), out Transform items,
+            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(0f, 0f, -10.5f));
+        map.shrinksObstacles = true;
+        map.look = NewLook("NightDust", Palette.SkidOnMat);
+        map.look.headlights = true;
+        map.look.sunColor = Palette.Moon;
+        map.look.sunIntensity = 0.75f;
+        map.look.sunAngles = new Vector2(46f, 32f);
+        map.look.fillColor = Palette.Moon;
+        map.look.fillIntensity = 0.25f;
+        map.look.ambientTop = Palette.NightTop;
+        map.look.ambientMiddle = Palette.NightMiddle;
+        map.look.ambientGround = Palette.NightGround;
+        map.look.background = Palette.NightWall;
+        map.look.reflections = 0.22f;
+
+        Model("Desk", "Mat", FlatGround(map), Vector3.zero);
+        Surround(map, "Desk", "NightWall", 56f, -0.35f, 50f);
+        Decoration(map.transform, "Desk", "Keyboard", new Vector3(-3f, -0.35f, 22.5f), Quaternion.Euler(0f, 3f, 0f));
+        Decoration(map.transform, "Desk", "Lamp", new Vector3(-26f, -0.35f, 9f), Quaternion.identity);
+        Decoration(map.transform, "Arena", "Pencil", new Vector3(20f, -0.35f, 20f), Quaternion.Euler(0f, 105f, 0f), 1f, ("ToyRed", "ToyYellow"));
+        Decoration(map.transform, "Arena", "Pencil", new Vector3(25.5f, -0.35f, -4f), Quaternion.Euler(0f, 12f, 0f));
+        Decoration(map.transform, "Desk", "Notes", new Vector3(-26f, -0.35f, -7f), Quaternion.Euler(0f, 24f, 0f), 1f, ("NotePurple", "NoteYellow"));
+
+        var lamp = Child(map.transform, "Lamp Light", new Vector3(-19f, 21f, 12f)).gameObject.AddComponent<Light>();
+        lamp.type = LightType.Spot;
+        lamp.transform.rotation = Quaternion.LookRotation(new Vector3(-2f, 0f, 1f) - lamp.transform.position);
+        lamp.color = Palette.Lamp;
+        lamp.intensity = 1900f;
+        lamp.range = 60f;
+        lamp.spotAngle = 44f;
+        lamp.innerSpotAngle = 26f;
+        lamp.shadows = LightShadows.Soft;
+
+        BuildMood(map, "NightLook");
+
+        // Die Rampe zeigt von beiden Startplätzen aus quer, damit niemand im Vorteil ist.
+        Transform ramp = Item(items, "Ramp", new Vector3(0f, 0f, -5.4f));
+        AddHull(ramp.gameObject, ModelMesh("Desk", "Ruler_Ramp"));
+        Model("Desk", "Ruler", ramp, Vector3.zero);
+        Obstacle(items, "Kitchen", "Mug", new Vector3(-9f, 0f, 7f), 200f, new Vector3(4.4f, 4f, 4.4f), true, 9f, Sfx.Boing, ("MugYellow", "ToyRed"));
+        Obstacle(items, "Desk", "Notes", new Vector3(9f, 0f, -6.6f), 18f, new Vector3(5.4f, 0.95f, 5.4f), false, 8f, Sfx.Boing);
+        Obstacle(items, "Desk", "Eraser", new Vector3(9.5f, 0f, 7.4f), 35f, new Vector3(5f, 2.1f, 2.7f), false, 10f, Sfx.Boing, ("EraserPink", "ToyBlue"))
+            .transform.GetChild(0).localScale = Vector3.one * 2f;
+        Obstacle(items, "Desk", "Eraser", new Vector3(-9.5f, 0f, -7f), -25f, new Vector3(5f, 2.1f, 2.7f), false, 10f, Sfx.Boing)
+            .transform.GetChild(0).localScale = Vector3.one * 2f;
+        foreach ((float x, float z, float turn) in new[] { (-15.5f, 8f, 40f), (4.5f, -10.5f, 100f), (16f, -9f, -20f), (4f, 10.5f, 65f) })
+            Decoration(items, "Desk", "Clip", new Vector3(x, 0f, z), Quaternion.Euler(0f, turn, 0f), 1f, ("Chrome", "Steel"));
+        BuildKeys(items, new Vector3(0f, 0f, 10f), new Vector3(0f, 0f, -9.8f), new Vector3(-16.6f, 0f, -9.6f), new Vector3(16.6f, 0f, 9.6f));
+        string[] colors = { "EraserPink", "ToyBlue", "ToyYellow", "ToyGreen" };
+        BuildRing(map, 2.75f, 0.65f, false, 5f, (root, i) =>
+        {
+            GameObject stone = Model("Desk", "Eraser", root, Vector3.zero);
+            Repaint(stone, ("EraserPink", colors[i % colors.Length]));
+            return stone;
+        });
+        return Finish(map, items);
     }
 
     static readonly string[] BlockColors = { "ToyBlue", "ToyRed", "ToyYellow", "ToyGreen", "ToyPurple" };
@@ -807,31 +1478,11 @@ public static class BuildScene
         return block;
     }
 
-    static void BuildBlocks(Transform arena, ArenaShrinker shrinker, ArenaWall wall)
-    {
-        const float radius = 16.85f;
-        var random = new System.Random(7);
-        Transform root = Child(arena, "Blocks", Vector3.zero);
-        root.gameObject.layer = 0;
-        var blocks = new Object[BlockCount];
-        for (int i = 0; i < BlockCount; i++)
-        {
-            float angle = 360f / BlockCount * i;
-            float jitter = (float)random.NextDouble() * 14f - 7f;
-            blocks[i] = NewBlock(root, Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, radius), angle + jitter, BlockColors[(i * 2 + i / 5) % BlockColors.Length]).transform;
-        }
-        var ring = root.gameObject.AddComponent<BlockRing>();
-        Set(ring, "arena", shrinker);
-        Set(ring, "wall", wall);
-        Set(ring, "blocks", blocks);
-        SetFloat(ring, "radius", radius);
-    }
-
     /// Alles rund um den Teppich: Dielen, Bücher, Stifte, Murmeln, Sofas und Wände. Reine Kulisse ohne Kollision.
-    static void BuildRoom()
+    static void BuildRoom(Transform map)
     {
         const float half = 46f, height = 34f;
-        Transform room = new GameObject("Room").transform;
+        Transform room = Child(map, "Room", Vector3.zero);
         GameObject planks = Panel(room, "Planks", new Vector3(0f, -0.02f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(half * 2f, half * 2f), "Planks");
         planks.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         for (int i = 0; i < 4; i++)
@@ -892,22 +1543,6 @@ public static class BuildScene
         return panel;
     }
 
-    static Transform BuildSpawns()
-    {
-        Transform root = new GameObject("SpawnPoints").transform;
-        var positions = new[]
-        {
-            new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f),
-            new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f)
-        };
-        for (int i = 0; i < positions.Length; i++)
-        {
-            Transform point = Child(root, "Spawn " + (i + 1), positions[i] + Vector3.up * 0.1f);
-            point.rotation = Quaternion.LookRotation(-positions[i]);
-        }
-        return root;
-    }
-
     static GameObject PlaceCar(GameObject prefab, string name, int number, Transform spawn)
     {
         var car = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
@@ -944,30 +1579,28 @@ public static class BuildScene
         closeUp.weight = 0f;
         closeUp.sharedProfile = LoadOrCreateCloseUpLook();
         Set(party, "closeUpLook", closeUp);
+        var rush = new GameObject("Nitro Look").AddComponent<Volume>();
+        rush.isGlobal = true;
+        rush.priority = 2f;
+        rush.weight = 0f;
+        rush.sharedProfile = LoadOrCreateProfile("NitroLook", profile =>
+        {
+            Add<ChromaticAberration>(profile, c => c.intensity.Override(0.1f));
+            Add<LensDistortion>(profile, l => { l.intensity.Override(-0.16f); l.scale.Override(1.03f); });
+        });
+        Set(party, "rushLook", rush);
         return party;
     }
 
-    static VolumeProfile LoadOrCreateLook()
+    static VolumeProfile LoadOrCreateLook() => LoadOrCreateProfile("GameLook", profile =>
     {
-        const string path = Root + "/Settings/GameLook.asset";
-        var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
-        if (profile != null) return profile;
-        profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        AssetDatabase.CreateAsset(profile, path);
         Add<Tonemapping>(profile, t => t.mode.Override(TonemappingMode.Neutral));
         Add<Bloom>(profile, b => { b.intensity.Override(0.7f); b.threshold.Override(1.05f); });
         Add<Vignette>(profile, v => v.intensity.Override(0.18f));
         Add<ColorAdjustments>(profile, c => { c.saturation.Override(12f); c.contrast.Override(8f); });
-        return profile;
-    }
+    });
 
-    static VolumeProfile LoadOrCreateCloseUpLook()
-    {
-        const string path = Root + "/Settings/CloseUpLook.asset";
-        var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
-        if (profile != null) return profile;
-        profile = ScriptableObject.CreateInstance<VolumeProfile>();
-        AssetDatabase.CreateAsset(profile, path);
+    static VolumeProfile LoadOrCreateCloseUpLook() => LoadOrCreateProfile("CloseUpLook", profile =>
         Add<DepthOfField>(profile, d =>
         {
             d.mode.Override(DepthOfFieldMode.Gaussian);
@@ -975,7 +1608,16 @@ public static class BuildScene
             d.gaussianEnd.Override(38f);
             d.gaussianMaxRadius.Override(1.2f);
             d.highQualitySampling.Override(true);
-        });
+        }));
+
+    static VolumeProfile LoadOrCreateProfile(string name, System.Action<VolumeProfile> setup)
+    {
+        string path = $"{Root}/Settings/{name}.asset";
+        var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(path);
+        if (profile != null) return profile;
+        profile = ScriptableObject.CreateInstance<VolumeProfile>();
+        AssetDatabase.CreateAsset(profile, path);
+        setup(profile);
         return profile;
     }
 

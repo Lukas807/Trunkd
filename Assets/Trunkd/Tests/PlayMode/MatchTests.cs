@@ -263,7 +263,7 @@ namespace Trunkd.Tests
             yield return HitSide();
             yield return new WaitForSecondsRealtime(moment);
             Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
-            Hold(Key.Space);
+            Hold(Key.Enter);
             yield return null;
             yield return null;
             Hold();
