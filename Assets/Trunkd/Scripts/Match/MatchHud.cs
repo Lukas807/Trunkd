@@ -76,8 +76,8 @@ namespace Trunkd
         {
             intro.EnableInClassList("hidden", !match.IsIntro);
             goal.text = match.Rules.winnerRule == WinnerRule.DriverWins
-                ? "Fahr dem Gegner in den gelben Kofferraum!"
-                : "Fang den Gegner mit deinem gelben Kofferraum!";
+                ? "Ramm den Gegner hinten in die gelbe Seite!"
+                : "Lass dich hinten in die gelbe Seite rammen!";
         }
 
         void ShowMessage()

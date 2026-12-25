@@ -13,7 +13,7 @@ namespace Trunkd
         [SerializeField] MatchRules rules;
         [SerializeField] CarController[] cars = new CarController[2];
         [SerializeField] PlayerInputHub input;
-        [SerializeField] TrunkHitDetector hits;
+        [SerializeField] HitDetector hits;
         [SerializeField] CarRespawner respawner;
         [SerializeField] ArenaShrinker arena;
 
@@ -36,8 +36,8 @@ namespace Trunkd
         float IntroTime => RoundNumber == 1 && Score.RoundsOf(0) + Score.RoundsOf(1) == 0 && !replay ? rules.introTime : 0f;
         bool replay;
 
-        void OnEnable() => hits.TrunkHit += ReportHit;
-        void OnDisable() => hits.TrunkHit -= ReportHit;
+        void OnEnable() => hits.Hit += ReportHit;
+        void OnDisable() => hits.Hit -= ReportHit;
 
         void Start() => StartMatch();
 

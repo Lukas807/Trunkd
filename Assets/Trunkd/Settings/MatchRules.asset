@@ -15,7 +15,7 @@ MonoBehaviour:
   winnerRule: 0
   roundsToWin: 3
   minHitSpeed: 5
-  maxHitAngle: 45
+  maxHitAngle: 60
   tieWindow: 0.15
   respawnDelay: 1.5
   protectionTime: 1.5

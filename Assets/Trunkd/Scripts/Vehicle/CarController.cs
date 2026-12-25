@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace Trunkd
@@ -26,6 +27,9 @@ namespace Trunkd
         float bumpCooldownLeft;
         float tiltedTime;
         int groundedWheels;
+
+        /// <summary>In jedem Physikschritt, in dem dieses Auto ein anderes berührt. Erster Wert ist dieses Auto.</summary>
+        public event Action<CarController, Collision> TouchingCar;
 
         public CarTuning Tuning => tuning;
         public Rigidbody Body => body;
@@ -179,8 +183,9 @@ namespace Trunkd
 
         void OnCollisionEnter(Collision collision)
         {
-            if (bumpCooldownLeft > 0f || collision.rigidbody == null) return;
-            if (!collision.rigidbody.TryGetComponent(out CarController other)) return;
+            if (!TryGetCar(collision, out CarController other)) return;
+            TouchingCar?.Invoke(this, collision);
+            if (bumpCooldownLeft > 0f) return;
 
             // Jedes Auto verarbeitet nur den Schub, den das andere mitbringt. So gewinnt, wer schneller ankommt.
             Vector3 away = Vector3.ProjectOnPlane(body.worldCenterOfMass - other.body.worldCenterOfMass, Vector3.up)
@@ -190,6 +195,17 @@ namespace Trunkd
 
             bumpCooldownLeft = BumpCooldown;
             Knock(away * (incomingSpeed * tuning.bumpForce) + Vector3.up * (incomingSpeed * tuning.bumpLift));
+        }
+
+        void OnCollisionStay(Collision collision)
+        {
+            if (TryGetCar(collision, out _)) TouchingCar?.Invoke(this, collision);
+        }
+
+        static bool TryGetCar(Collision collision, out CarController car)
+        {
+            car = null;
+            return collision.rigidbody != null && collision.rigidbody.TryGetComponent(out car);
         }
     }
 }

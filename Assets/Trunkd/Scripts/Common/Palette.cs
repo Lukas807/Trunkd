@@ -4,14 +4,14 @@ namespace Trunkd
 {
     /// <summary>
     /// Einzige Farbquelle des Spiels.
-    /// Stil: Spielzeug-Insel am Himmel – klobige Formen, Bonbonfarben, Kofferräume als gelb umrandete Mäuler.
-    /// Gelb ist für Kofferräume reserviert, damit man sie sofort erkennt.
+    /// Stil: Spielzeug-Insel am Himmel – klobige Formen, Bonbonfarben, große offene Kofferräume.
+    /// Gelb ist für die Trefferfläche reserviert (Seiten hinten), damit man sie sofort erkennt.
     /// </summary>
     public static class Palette
     {
         public static readonly Color PlayerOne = Hex(0xFF5B3A);
         public static readonly Color PlayerTwo = Hex(0x1FC8B4);
-        public static readonly Color Trunk = Hex(0xFFD22E);
+        public static readonly Color Target = Hex(0xFFD22E);
         public static readonly Color TrunkInside = Hex(0x26102E);
 
         public static readonly Color Floor = Hex(0x47549B);

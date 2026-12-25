@@ -4,8 +4,8 @@ namespace Trunkd
 {
     public enum WinnerRule
     {
-        [InspectorName("Fahrer gewinnt (wer hineinfährt)")] DriverWins,
-        [InspectorName("Kofferraum-Besitzer gewinnt")] TrunkOwnerWins
+        [InspectorName("Fahrer gewinnt (wer rammt)")] DriverWins,
+        [InspectorName("Kofferraum-Besitzer gewinnt (wer gerammt wird)")] TrunkOwnerWins
     }
 
     /// <summary>Alle Spielregeln an einer Stelle.</summary>
@@ -13,16 +13,16 @@ namespace Trunkd
     public sealed class MatchRules : ScriptableObject
     {
         [Header("Sieg")]
-        [Tooltip("Wer bekommt den Punkt, wenn ein Auto im Kofferraum des anderen landet?")]
+        [Tooltip("Wer bekommt den Punkt, wenn ein Auto das andere hinten an der Seite rammt?")]
         public WinnerRule winnerRule = WinnerRule.DriverWins;
         [Tooltip("So viele gewonnene Runden entscheiden das Match. 3 = Best of 5.")]
         [Min(1)] public int roundsToWin = 3;
 
         [Header("Treffer")]
-        [Tooltip("Mindesttempo in m/s, mit dem das Auto vorwärts in den Kofferraum fahren muss.")]
+        [Tooltip("Mindesttempo in m/s, mit dem das Auto vorwärts auftreffen muss.")]
         [Min(0f)] public float minHitSpeed = 5f;
-        [Tooltip("So viele Grad darf das Auto höchstens schräg zum Kofferraum stehen.")]
-        [Range(5f, 90f)] public float maxHitAngle = 45f;
+        [Tooltip("So viele Grad darf der Aufprall von genau seitlich abweichen. 0 = exakt im rechten Winkel, höher = leichter.")]
+        [Range(5f, 90f)] public float maxHitAngle = 60f;
         [Tooltip("Treffen beide innerhalb dieser Sekunden, wird die Runde wiederholt.")]
         [Min(0f)] public float tieWindow = 0.15f;
 
@@ -47,7 +47,7 @@ namespace Trunkd
         [Tooltip("Kleinste Größe als Anteil der vollen Arena.")]
         [Range(0.4f, 1f)] public float smallestSize = 0.5f;
 
-        /// <param name="attacker">Spieler (0 oder 1), der in den Kofferraum gefahren ist.</param>
+        /// <param name="attacker">Spieler (0 oder 1), der den anderen gerammt hat.</param>
         public int WinnerOfHit(int attacker) => winnerRule == WinnerRule.DriverWins ? attacker : 1 - attacker;
     }
 }

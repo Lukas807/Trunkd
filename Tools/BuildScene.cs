@@ -82,7 +82,7 @@ public static class BuildScene
         Materials.Clear();
         Mat("PlayerOne", Palette.PlayerOne, 0.45f);
         Mat("PlayerTwo", Palette.PlayerTwo, 0.45f);
-        Mat("Trunk", Palette.Trunk, 0.3f);
+        Mat("Target", Palette.Target, 0.3f);
         Mat("TrunkInside", Palette.TrunkInside, 0f);
         Mat("Floor", Palette.Floor, 0.1f);
         Mat("FloorRing", Palette.FloorRing, 0.1f);
@@ -159,7 +159,7 @@ public static class BuildScene
         Set(carVisual, "rearWheels", wheels[2], wheels[3]);
 
         Set(car.AddComponent<CarShield>(), "visual", visual.gameObject);
-        Set(car.AddComponent<TrunkZone>(), "nose", Child(car.transform, "Nose", new Vector3(0f, 0.6f, 1.55f)));
+        car.AddComponent<TargetZone>();
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(car, PrefabPath);
         Object.DestroyImmediate(car);
@@ -178,24 +178,23 @@ public static class BuildScene
         foreach (float side in new[] { -1f, 1f })
             Shape(PrimitiveType.Sphere, body, "Headlight", new Vector3(side * 0.4f, 0.36f, 1.54f), new Vector3(0.32f, 0.32f, 0.18f), "Light");
 
-        // Übergroßer, offener Kofferraum: außen Autofarbe, Rand gelb, innen dunkel
+        // Übergroßer, offener Kofferraum: innen dunkel. Die Seiten sind gelb, denn dort zählt ein Treffer
         Transform trunk = Child(body, "Trunk", new Vector3(0f, 0f, -0.75f));
         Shape(PrimitiveType.Cube, trunk, "Inside_Wall", new Vector3(0f, 0.5f, -0.02f), new Vector3(1.9f, 0.95f, 0.06f), "TrunkInside");
         Shape(PrimitiveType.Cube, trunk, "Inside_Floor", new Vector3(0f, 0.08f, -0.5f), new Vector3(1.86f, 0.06f, 1.0f), "TrunkInside");
         Shape(PrimitiveType.Cube, trunk, "Paint_Front", new Vector3(0f, 0.5f, 0.05f), new Vector3(2.1f, 0.98f, 0.1f), "PlayerOne");
-        Shape(PrimitiveType.Cube, trunk, "Rim_Bottom", new Vector3(0f, 0.06f, -1.06f), new Vector3(2.16f, 0.16f, 0.14f), "Trunk");
+        Shape(PrimitiveType.Cube, trunk, "Paint_RimBottom", new Vector3(0f, 0.06f, -1.06f), new Vector3(1.9f, 0.16f, 0.14f), "PlayerOne");
         foreach (float side in new[] { -1f, 1f })
         {
-            Shape(PrimitiveType.Cube, trunk, "Paint_Side", new Vector3(side * 0.99f, 0.5f, -0.5f), new Vector3(0.14f, 0.95f, 1.1f), "PlayerOne");
+            Shape(PrimitiveType.Cube, trunk, "Target_Side", new Vector3(side * 0.99f, 0.5f, -0.5f), new Vector3(0.14f, 0.95f, 1.2f), "Target");
             Shape(PrimitiveType.Cube, trunk, "Inside_Side", new Vector3(side * 0.91f, 0.5f, -0.5f), new Vector3(0.03f, 0.9f, 1.02f), "TrunkInside");
-            Shape(PrimitiveType.Cube, trunk, "Rim_Top", new Vector3(side * 0.99f, 1.0f, -0.5f), new Vector3(0.18f, 0.08f, 1.14f), "Trunk");
-            Shape(PrimitiveType.Cube, trunk, "Rim_Back", new Vector3(side * 0.99f, 0.5f, -1.06f), new Vector3(0.18f, 1.05f, 0.14f), "Trunk");
+            Shape(PrimitiveType.Cube, trunk, "Target_Top", new Vector3(side * 1.03f, 1.0f, -0.5f), new Vector3(0.3f, 0.12f, 1.28f), "Target");
         }
 
         Transform lid = Child(trunk, "Lid", new Vector3(0f, 1.0f, 0f));
         lid.localRotation = Quaternion.Euler(68f, 0f, 0f);
-        Shape(PrimitiveType.Cube, lid, "Lid_Outside", new Vector3(0f, 0.04f, -0.55f), new Vector3(2.1f, 0.08f, 1.1f), "Trunk");
-        Shape(PrimitiveType.Cube, lid, "Lid_Inside", new Vector3(0f, -0.03f, -0.55f), new Vector3(1.96f, 0.06f, 1.0f), "Trunk");
+        Shape(PrimitiveType.Cube, lid, "Paint_Lid", new Vector3(0f, 0.04f, -0.55f), new Vector3(1.9f, 0.08f, 1.1f), "PlayerOne");
+        Shape(PrimitiveType.Cube, lid, "Lid_Inside", new Vector3(0f, -0.03f, -0.55f), new Vector3(1.78f, 0.06f, 1.0f), "TrunkInside");
     }
 
     static PhysicsMaterial LoadOrCreateSlippery()
@@ -242,7 +241,7 @@ public static class BuildScene
         Set(shrinker, "scaled", arena.Find("Platform"), spawns);
         Set(shrinker, "moved", bumpers);
 
-        var hits = systems.AddComponent<TrunkHitDetector>();
+        var hits = systems.AddComponent<HitDetector>();
         Set(hits, "rules", rules);
         Set(hits, "cars", cars);
 

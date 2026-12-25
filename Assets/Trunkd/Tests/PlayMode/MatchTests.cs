@@ -82,7 +82,7 @@ namespace Trunkd.Tests
             Hold();
         }
 
-        IEnumerator ScoreForPlayerOne() => DriveAt(new Vector3(0f, 0f, -7f), 0f, 1.5f);
+        IEnumerator ScoreForPlayerOne() => DriveAt(new Vector3(-7f, 0f, -1.2f), 90f, 1.5f);
 
         [UnityTest]
         public IEnumerator NoControlDuringCountdown()
@@ -99,7 +99,7 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator DrivingIntoTheTrunk_WinsTheRound_AndNextRoundStartsByItself()
+        public IEnumerator RammingTheRearSide_WinsTheRound_AndNextRoundStartsByItself()
         {
             yield return StartGame();
             yield return ScoreForPlayerOne();
@@ -122,31 +122,54 @@ namespace Trunkd.Tests
             Assert.AreEqual(1, match.Score.RoundsOf(1));
         }
 
+        // Versatz zum Opfer, das nach Norden zeigt, und eigene Fahrtrichtung in Grad
         [UnityTest]
-        public IEnumerator SideAndFrontHits_DoNotCount()
+        public IEnumerator RearSide_CountsFromManyDirections()
         {
             yield return StartGame();
-            yield return DriveAt(new Vector3(-7f, 0f, -1.2f), 90f, 1f); // seitlich an die Kofferraumwand
-            Assert.AreEqual(RoundPhase.Playing, match.Phase, "Seitentreffer");
-            yield return DriveAt(new Vector3(0f, 0f, 8f), 180f, 1f); // frontal
-            Assert.AreEqual(RoundPhase.Playing, match.Phase, "Frontaltreffer");
-            yield return DriveAt(new Vector3(1.9f, 0f, -7f), 0f, 0.6f); // streift außen vorbei
-            Assert.AreEqual(RoundPhase.Playing, match.Phase, "Streifschuss");
+            var approaches = new[]
+            {
+                (new Vector3(7f, 0f, -1.2f), 270f),       // rechte Seite
+                (new Vector3(-5f, 0f, -6.2f), 45f),       // schräg von hinten links
+            };
+            foreach ((Vector3 offset, float heading) in approaches)
+            {
+                yield return DriveAt(offset, heading, 1.2f);
+                Assert.AreEqual(0, match.RoundWinner, $"Kein Treffer aus {offset}");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OtherContacts_DoNotCount()
+        {
+            yield return StartGame();
+            var approaches = new[]
+            {
+                ("genau von hinten", new Vector3(0f, 0f, -7f), 0f, 0.7f),
+                ("frontal", new Vector3(0f, 0f, 8f), 180f, 0.7f),
+                ("vorne in die Seite", new Vector3(-7f, 0f, 1.3f), 90f, 0.5f),
+                ("streift parallel vorbei", new Vector3(1.9f, 0f, -7f), 0f, 0.6f)
+            };
+            foreach ((string name, Vector3 offset, float heading, float seconds) in approaches)
+            {
+                yield return DriveAt(offset, heading, seconds);
+                Assert.AreEqual(RoundPhase.Playing, match.Phase, name);
+            }
         }
 
         [UnityTest]
         public IEnumerator Reversing_DoesNotCount()
         {
             yield return StartGame();
-            yield return DriveAt(new Vector3(0f, 0f, -7f), 180f, 1.2f, Key.S); // rückwärts in den Kofferraum
+            yield return DriveAt(new Vector3(-7f, 0f, -1.2f), 270f, 1.2f, Key.S); // rückwärts in die Seite
             Assert.AreEqual(RoundPhase.Playing, match.Phase);
         }
 
         [UnityTest]
-        public IEnumerator TooSlow_DoesNotCount_EvenWhenPushingAfterwards()
+        public IEnumerator TooSlow_DoesNotCount()
         {
             yield return StartGame();
-            yield return DriveAt(new Vector3(0f, 0f, -3.3f), 0f, 0.8f); // kaum Anlauf: rund 4 m/s
+            yield return DriveAt(new Vector3(-2.76f, 0f, -1.2f), 90f, 0.25f); // 15 cm Anlauf: rund 3,5 m/s
             Assert.AreEqual(RoundPhase.Playing, match.Phase);
         }
 

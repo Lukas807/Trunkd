@@ -105,25 +105,6 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator NoseFitsIntoTheTrunk()
-        {
-            two.ResetTo(new Vector3(4f, 0.05f, 0f), Quaternion.Euler(0f, 90f, 0f));
-            two.Body.constraints = RigidbodyConstraints.FreezeAll;
-            one.ResetTo(new Vector3(-6f, 0.05f, 0f), Quaternion.Euler(0f, 90f, 0f));
-            yield return Seconds(0.2f);
-            one.SetInput(1f, 0f);
-            float deepest = 0f;
-            for (float t = 0f; t < 1.5f; t += Time.fixedDeltaTime)
-            {
-                yield return new WaitForFixedUpdate();
-                float nose = two.transform.InverseTransformPoint(one.transform.TransformPoint(0f, 0.6f, 1.55f)).z;
-                deepest = Mathf.Max(deepest, nose + 1.8f);
-            }
-            Debug.Log($"[Messung] Nase steckt {deepest:F2} m im Kofferraum");
-            Assert.Greater(deepest, 0.6f);
-        }
-
-        [UnityTest]
         public IEnumerator DrivingOffTheEdge_RespawnsOnTheArena()
         {
             one.ResetTo(new Vector3(-12f, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
