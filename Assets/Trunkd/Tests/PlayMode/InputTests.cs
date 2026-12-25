@@ -21,7 +21,9 @@ namespace Trunkd.Tests
             yield return SceneManager.LoadSceneAsync("Game");
             one = GameObject.Find("Car Player 1").GetComponent<CarController>();
             two = GameObject.Find("Car Player 2").GetComponent<CarController>();
+            Object.FindAnyObjectByType<RoundManager>().enabled = false; // kein Countdown
             yield return new WaitForSeconds(0.3f);
+            Object.FindAnyObjectByType<PlayerInputHub>().DrivingEnabled = true;
         }
 
         /// <summary>Meldet wie eine echte Tastatur den ganzen Tastenzustand. Press() würde benachbarte Tasten löschen.</summary>

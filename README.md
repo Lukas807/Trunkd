@@ -5,6 +5,7 @@ Kleines, chaotisches Party-Minispiel für zwei Spieler an einem Bildschirm: Fahr
 - **Unity** 6000.7.0f1 (LTS), URP, Input System
 - **Szene** `Assets/Trunkd/Scenes/Game.unity`
 - **Fahrwerte** `Assets/Trunkd/Settings/CarTuning.asset` – Änderungen wirken sofort, auch im Play Mode
+- **Spielregeln** `Assets/Trunkd/Settings/MatchRules.asset` – ganz oben `Winner Rule`: Fahrer oder Kofferraum-Besitzer gewinnt
 
 ## Steuerung
 
@@ -13,7 +14,14 @@ Kleines, chaotisches Party-Minispiel für zwei Spieler an einem Bildschirm: Fahr
 | Tastatur | W A S D | Pfeiltasten |
 | Gamepad | zweites angeschlossenes | erstes angeschlossenes |
 
-Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick oder Steuerkreuz zum Lenken. Die Tastatur funktioniert immer zusätzlich.
+Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick oder Steuerkreuz zum Lenken. Die Tastatur funktioniert immer zusätzlich. Revanche nach dem Match: Enter, Leertaste oder Start/A.
+
+## Regeln
+
+- Wer mit der Front voran, ungefähr gerade und mit Mindesttempo in den gegnerischen Kofferraum fährt, gewinnt die Runde.
+- Wer zuerst drei Runden hat, gewinnt das Match. Treffen beide gleichzeitig, wird die Runde wiederholt.
+- Abgestürzte Autos kommen nach 1,5 Sekunden zurück und sind kurz geschützt (sie blinken). Ein Absturz kostet keinen Punkt.
+- Nach 60 Sekunden schrumpft die Arena auf die Hälfte.
 
 ## Aufbau
 
@@ -21,10 +29,12 @@ Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick 
 |---|---|
 | `Vehicle` | Fahrphysik, Fahrwerte, Rad- und Karosseriebewegung |
 | `Input` | Tastatur und Gamepads den Spielern zuordnen |
-| `Arena` | Prellböcke, Wiedereinsetzen nach Absturz |
+| `Hits` | Treffererkennung am Kofferraum |
+| `Match` | Regeln, Punktestand, Rundenablauf, HUD (Aussehen in `Assets/Trunkd/UI`) |
+| `Arena` | Prellböcke, Wiedereinsetzen nach Absturz, Schrumpfen |
 | `Camera` | Kamera, die beide Autos im Bild hält |
 | `Common` | Farbpalette |
 
-`Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nicht die Fahrwerte.
+`Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nichts im Ordner `Settings`.
 
 Tests: Window > General > Test Runner > PlayMode.

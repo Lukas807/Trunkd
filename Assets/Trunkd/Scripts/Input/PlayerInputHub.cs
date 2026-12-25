@@ -14,6 +14,13 @@ namespace Trunkd
 
         readonly GamepadSeats seats = new GamepadSeats();
         PlayerActions[] players;
+        InputAction confirm;
+
+        /// <summary>Aus = beide Autos bekommen weder Gas noch Lenkung, z. B. im Countdown.</summary>
+        public bool DrivingEnabled { get; set; } = true;
+
+        /// <summary>Enter, Leertaste oder Start/A auf einem beliebigen Gamepad.</summary>
+        public bool ConfirmPressed => confirm.WasPressedThisFrame();
 
         void Awake()
         {
@@ -22,6 +29,13 @@ namespace Trunkd
                 new PlayerActions("Player1", "w", "s", "a", "d"),
                 new PlayerActions("Player2", "upArrow", "downArrow", "leftArrow", "rightArrow")
             };
+            confirm = new InputAction("Confirm", InputActionType.Button);
+            foreach (string path in new[]
+                     {
+                         "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
+                         "<Gamepad>/start", "<Gamepad>/buttonSouth"
+                     })
+                confirm.AddBinding(path);
         }
 
         void OnEnable()
@@ -29,6 +43,7 @@ namespace Trunkd
             foreach (Gamepad pad in Gamepad.all) seats.Connect(pad.deviceId);
             AssignDevices();
             foreach (PlayerActions player in players) player.Map.Enable();
+            confirm.Enable();
             InputSystem.onDeviceChange += OnDeviceChange;
         }
 
@@ -36,17 +51,24 @@ namespace Trunkd
         {
             InputSystem.onDeviceChange -= OnDeviceChange;
             foreach (PlayerActions player in players) player.Map.Disable();
+            confirm.Disable();
         }
 
         void OnDestroy()
         {
             foreach (PlayerActions player in players) player.Map.Dispose();
+            confirm.Dispose();
         }
 
         void Update()
         {
             for (int i = 0; i < cars.Length; i++)
-                cars[i].SetInput(players[i].Throttle.ReadValue<float>(), players[i].Steer.ReadValue<float>());
+            {
+                if (DrivingEnabled)
+                    cars[i].SetInput(players[i].Throttle.ReadValue<float>(), players[i].Steer.ReadValue<float>());
+                else
+                    cars[i].SetInput(0f, 0f);
+            }
         }
 
         void OnDeviceChange(InputDevice device, InputDeviceChange change)

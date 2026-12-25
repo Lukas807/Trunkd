@@ -2,23 +2,36 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Holt abgestürzte Autos nach kurzer Pause auf den Startplatz zurück, der am weitesten vom Gegner liegt.</summary>
+    /// <summary>
+    /// Stellt Autos zu Rundenbeginn auf und holt abgestürzte nach kurzer Pause zurück,
+    /// auf den Startplatz, der am weitesten vom Gegner entfernt ist.
+    /// </summary>
     public sealed class CarRespawner : MonoBehaviour
     {
+        [SerializeField] MatchRules rules;
         [SerializeField] CarController[] cars = new CarController[2];
         [Tooltip("Mögliche Startplätze. Die ersten beiden gelten zu Rundenbeginn für Spieler 1 und 2.")]
         [SerializeField] Transform[] spawnPoints;
         [Tooltip("Unterhalb dieser Höhe gilt ein Auto als abgestürzt.")]
         [SerializeField] float fallHeight = -3f;
-        [SerializeField] float respawnDelay = 1.5f;
 
         float[] waiting;
+        CarShield[] shields;
 
-        void Awake() => waiting = new float[cars.Length];
-
-        void Start()
+        void Awake()
         {
-            for (int i = 0; i < cars.Length; i++) Place(cars[i], spawnPoints[i]);
+            waiting = new float[cars.Length];
+            shields = System.Array.ConvertAll(cars, car => car.GetComponent<CarShield>());
+        }
+
+        public void PlaceAtStart()
+        {
+            for (int i = 0; i < cars.Length; i++)
+            {
+                waiting[i] = 0f;
+                Place(cars[i], spawnPoints[i]);
+                shields[i].Clear();
+            }
         }
 
         void FixedUpdate()
@@ -32,9 +45,10 @@ namespace Trunkd
                 }
 
                 waiting[i] += Time.fixedDeltaTime;
-                if (waiting[i] < respawnDelay) continue;
+                if (waiting[i] < rules.respawnDelay) continue;
                 waiting[i] = 0f;
                 Place(cars[i], FarthestFrom(cars[1 - i].transform.position));
+                shields[i].Protect(rules.protectionTime);
             }
         }
 

@@ -16,7 +16,9 @@ namespace Trunkd.Tests
         public IEnumerator LoadGame()
         {
             yield return SceneManager.LoadSceneAsync("Game");
+            // Nur das Fahren testen: keine Eingabe, kein Rundenablauf.
             Object.FindAnyObjectByType<PlayerInputHub>().enabled = false;
+            Object.FindAnyObjectByType<RoundManager>().enabled = false;
             foreach (Bumper bumper in Object.FindObjectsByType<Bumper>()) bumper.gameObject.SetActive(false);
             one = GameObject.Find("Car Player 1").GetComponent<CarController>();
             two = GameObject.Find("Car Player 2").GetComponent<CarController>();

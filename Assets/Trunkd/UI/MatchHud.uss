@@ -1,0 +1,116 @@
+/* Farben wie in Palette.cs */
+.hud {
+    --one: #FF5B3A;
+    --two: #1FC8B4;
+    --yellow: #FFD22E;
+    --ink: #231C33;
+    --paper: #F6F1E7;
+    position: absolute;
+    left: 0; top: 0; right: 0; bottom: 0;
+    -unity-font-style: bold;
+    color: var(--paper);
+}
+
+.hidden { display: none; }
+
+.top {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 28px 36px;
+}
+
+.chip {
+    flex-direction: row;
+    align-items: center;
+    padding: 12px 24px;
+    border-radius: 18px;
+    border-width: 6px;
+    border-color: var(--ink);
+}
+.chip--one { background-color: var(--one); }
+.chip--two { background-color: var(--two); }
+.chip__name { font-size: 34px; color: var(--ink); margin: 0 10px; }
+
+.pips { flex-direction: row; }
+.pip {
+    width: 34px; height: 34px;
+    margin: 0 6px;
+    border-radius: 17px;
+    border-width: 5px;
+    border-color: var(--ink);
+    background-color: rgba(35, 28, 51, 0.3);
+    transition-property: scale, background-color;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-out-back;
+}
+.pip--won { background-color: var(--yellow); scale: 1.25 1.25; }
+
+.timer {
+    font-size: 54px;
+    padding: 6px 30px;
+    min-width: 140px;
+    -unity-text-align: middle-center;
+    border-radius: 18px;
+    background-color: var(--ink);
+    color: var(--paper);
+}
+.timer--alarm { background-color: var(--yellow); color: var(--ink); font-size: 42px; }
+
+.center {
+    position: absolute;
+    left: 0; right: 0; top: 16%;
+    align-items: center;
+}
+.banner {
+    font-size: 112px;
+    color: var(--paper);
+    -unity-text-outline-width: 6px;
+    -unity-text-outline-color: var(--ink);
+    -unity-text-align: middle-center;
+    transition-property: scale;
+    transition-duration: 0.25s;
+    transition-timing-function: ease-out-back;
+}
+.banner--pop { scale: 1.6 1.6; transition-duration: 0s; }
+.player-one { color: var(--one); }
+.player-two { color: var(--two); }
+.subline {
+    font-size: 56px;
+    -unity-text-outline-width: 3px;
+    -unity-text-outline-color: var(--ink);
+    -unity-text-align: middle-center;
+}
+
+.intro {
+    position: absolute;
+    left: 0; right: 0; bottom: 7%;
+    align-items: center;
+}
+.goal {
+    font-size: 62px;
+    padding: 14px 40px;
+    border-radius: 22px;
+    background-color: var(--yellow);
+    color: var(--ink);
+    margin-bottom: 26px;
+}
+.controls { flex-direction: row; }
+.card {
+    align-items: center;
+    width: 380px;
+    margin: 0 20px;
+    padding: 16px;
+    border-radius: 22px;
+    border-width: 6px;
+    border-color: var(--ink);
+}
+.card__name { font-size: 30px; color: var(--ink); }
+.card__keys { font-size: 54px; color: var(--paper); -unity-text-outline-width: 3px; -unity-text-outline-color: var(--ink); }
+.hint {
+    font-size: 26px;
+    margin-top: 18px;
+    padding: 6px 20px;
+    border-radius: 12px;
+    background-color: var(--ink);
+}

@@ -1,0 +1,34 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements">
+    <ui:Style src="MatchHud.uss" />
+    <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement class="top" picking-mode="Ignore">
+            <ui:VisualElement class="chip chip--one">
+                <ui:Label text="SPIELER 1" class="chip__name" />
+                <ui:VisualElement name="pips-one" class="pips" />
+            </ui:VisualElement>
+            <ui:Label name="timer" text="60" class="timer" />
+            <ui:VisualElement class="chip chip--two">
+                <ui:VisualElement name="pips-two" class="pips" />
+                <ui:Label text="SPIELER 2" class="chip__name" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="center" picking-mode="Ignore">
+            <ui:Label name="banner" class="banner" picking-mode="Ignore" />
+            <ui:Label name="subline" class="subline" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement name="intro" class="intro hidden" picking-mode="Ignore">
+            <ui:Label name="goal" class="goal" />
+            <ui:VisualElement class="controls">
+                <ui:VisualElement class="card chip--one">
+                    <ui:Label text="SPIELER 1" class="card__name" />
+                    <ui:Label text="W A S D" class="card__keys" />
+                </ui:VisualElement>
+                <ui:VisualElement class="card chip--two">
+                    <ui:Label text="SPIELER 2" class="card__name" />
+                    <ui:Label text="Pfeiltasten" class="card__keys" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+            <ui:Label text="Gamepad: Trigger oder A / B = Gas und zurück, linker Stick = lenken" class="hint" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>
