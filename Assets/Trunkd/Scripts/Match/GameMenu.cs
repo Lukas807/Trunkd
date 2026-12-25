@@ -21,6 +21,7 @@ namespace Trunkd
         [SerializeField] PlayerInputHub input;
         [SerializeField] GameSounds sounds;
         [SerializeField] OnlineSession online;
+        [SerializeField] MenuStage stage;
 
         PanelRenderer panel;
         VisualElement root;
@@ -134,7 +135,11 @@ namespace Trunkd
             wasOpen = IsOpen;
             root.EnableInClassList("hidden", !IsOpen);
             UnityEngine.Cursor.visible = IsOpen;
-            if (!IsOpen) return;
+            if (!IsOpen)
+            {
+                stage.Show(false);
+                return;
+            }
 
             if (match.IsPaused) Show(Page.Pause);
             else Show(online.Message == "" ? Page.Main : Page.Online);
@@ -146,6 +151,10 @@ namespace Trunkd
             bool isMain = page == Page.Main;
             bool isMaps = page == Page.Maps;
             root.EnableInClassList("menu--maps", isMaps);
+            // Bei Pause und Spielfeldauswahl bleibt das Spielfeld zu sehen.
+            bool onStage = page != Page.Pause && !isMaps;
+            stage.Show(onStage);
+            root.EnableInClassList("menu--stage", onStage);
             ShowIf(sign, isMaps);
             ShowIf(title, page != Page.Pause && !isMaps);
             ShowIf(help, isMain);

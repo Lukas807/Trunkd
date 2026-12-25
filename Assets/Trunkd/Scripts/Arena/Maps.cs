@@ -29,7 +29,7 @@ namespace Trunkd
             for (int i = 0; i < maps.Length; i++) maps[i].gameObject.SetActive(i == index);
 
             Current.Cars = cars;
-            Light(Current.look);
+            UseLight(null);
             view.SetArena(Current.outline.Reach + 1f);
             marks.SetLook(Current.look.skidColor, Current.look.trackLifetime);
             foreach (CarController car in cars)
@@ -39,6 +39,12 @@ namespace Trunkd
                 car.GetComponent<CarSounds>().SetSkidSound(Current.look.skidSound);
                 car.GetComponent<CarLights>().Set(Current.look.headlights);
             }
+        }
+
+        /// <summary>Licht der Menübühne. null = wieder das Licht des Spielfelds.</summary>
+        public void UseLight(MapLook special)
+        {
+            Light(special ?? Current.look);
         }
 
         void Light(MapLook look)

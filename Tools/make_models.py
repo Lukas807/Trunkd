@@ -1,7 +1,7 @@
-"""Baut alle Spielmodelle, die Porträts und das Programmsymbol. Aufruf im Projektordner:
+"""Baut Scooter, Spielzimmer und Treffer-Teile. Aufruf im Projektordner:
 blender -b --factory-startup -P Tools/make_models.py
 
-Maße und Materialnamen: siehe shapes.py. Die Spielfelder baut make_maps.py.
+Maße und Materialnamen: siehe shapes.py. Die Figuren baut make_drivers.py, die anderen Spielfelder make_maps.py.
 """
 import math
 import os
@@ -12,9 +12,8 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.getcwd(), "Tools"))
-from shapes import Part, around, coil, egg, export, spun, star, torus
+from shapes import Part, around, coil, egg, export, paint, pipe, soft, spun, star, torus
 
-ICON = os.path.join(os.getcwd(), "Assets", "Trunkd", "Icon")
 ARENA_RADIUS = 16.0
 random.seed(5)
 
@@ -23,8 +22,9 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # ---------- Aufzieh-Scooter. Höhen zählen ab der Straße, vorn ist +z. ----------
 
-RING = (0.98, 1.38)      # halbe Breite und halbe Länge der Mitte des Luftrings
-TUBE = 0.27              # Dicke des Luftrings
+RING = (0.95, 1.35)      # halbe Breite und halbe Länge der Mitte des Luftrings
+TUBE = 0.30              # Dicke des Luftrings
+LAMP = (0.5, 0.86, 1.0)  # Mitte des rechten Scheinwerfers
 
 
 def oval(w, l, y, count=48, front=0.0):
@@ -38,68 +38,91 @@ def oval(w, l, y, count=48, front=0.0):
 
 
 def scooter_body():
+    """Aufgeblasener Oldtimer: weiche Haube mit Kotflügeln, Lederwulst, Zielscheiben an den Seiten."""
     p = Part("Scooter_Body")
-    count = 48
-    # Lackierte Haube, hinten höher als vorn
-    lift = lambda ring, k: [(x, y - k * max(0.0, (z + 0.1) / 1.3) ** 2, z) for x, y, z in ring]
-    shell = [(0.90, 1.24, 0.42, 0), (0.93, 1.27, 0.55, 0), (0.92, 1.25, 0.72, 0.02), (0.87, 1.17, 0.88, 0.08), (0.78, 1.04, 1.02, 0.16),
-             (0.68, 0.87, 1.12, 0.22), (0.57, 0.68, 1.18, 0.18)]
-    rings = [lift([(x, y, z - 0.0 - 0.16 * (i / 6) ** 2) for x, y, z in oval(w, l, y, count, 0.12)], k) for i, (w, l, y, k) in enumerate(shell)]
-    rim = [(x, 1.19, z - 0.17) for x, _, z in oval(0.52, 0.55, 0, count)]
-    floor = [(x, 0.6, z - 0.17) for x, _, z in oval(0.42, 0.45, 0, count)]
-    p.loft(rings + [rim, floor], ["PlayerOne"] * 6 + ["Dark"] * 2)
-    # Cremefarbener Zackenrand unten
-    skirt = lambda grow, up: [(x * (1 + grow), y + (up if i % 4 == 0 else -0.02 if i % 4 == 2 else up * 0.5 - 0.01), z * (1 + grow))
-                              for i, (x, y, z) in enumerate(oval(0.925, 1.265, 0.62, 48, 0.12))]
-    low = [(x, y, z) for x, y, z in oval(0.94, 1.28, 0.38, 48, 0.12)]
-    p.loft([low, skirt(0.022, 0.14), skirt(-0.02, 0.13)], "Cream", caps=False)
-    torus(p, (0, 1.2, -0.17), 0.555, 0.075, "Cream", stretch=(1, 1.06), sides=40, around_wire=12)
-
-    # Scheinwerferaugen, Kühler
+    lean = lambda degrees: Matrix.Rotation(math.radians(degrees), 3, "X")
+    eggs = [((0, 0.72, -0.12), (0.84, 0.40, 1.02)), ((0, 0.72, 0.55), (0.5, 0.30, 0.66)), ((0, 0.86, -0.72), (0.5, 0.32, 0.5))]
     for s in (-1, 1):
-        egg(p, (s * 0.47, 0.80, 1.0), (0.235, 0.235, 0.22), "PlayerOne")
-        egg(p, (s * 0.475, 0.79, 1.075), (0.19, 0.19, 0.17), "Light", rings=12, sides=20)
-        torus(p, (s * 0.475, 0.79, 1.12), 0.185, 0.025, "Chrome", Matrix.Rotation(math.radians(90), 3, "X"), sides=24, around_wire=6)
-    for i in range(5):
-        x = (i - 2) * 0.095
-        p.box((x, 0.66 + 0.012 * abs(i - 2), 1.225 - 0.02 * abs(i - 2)), (0.05, 0.24, 0.07), "Chrome", 0.022, 2)
+        eggs += [((s * 0.5, 0.74, 0.62), (0.29, 0.27, 0.50)), ((s * 0.52, 0.80, -0.68), (0.32, 0.33, 0.52))]
+    stripe = lambda face: "Stripe" if 0.075 < abs(face.calc_center_median().x) < 0.2 and abs(face.calc_center_median().z + 0.1) > 0.45 and face.normal.y > 0.15 else "PlayerOne"
+    soft(p, eggs, stripe, voxel=0.04, smooth=5, cuts=[((s * x, 0, 0), (1, 0, 0)) for s in (-1, 1) for x in (0.075, 0.2)])
+    # Cremefarbenes Band mit Chromleiste
+    p.loft([oval(w, l, y, 56, 0.08) for w, l, y in ((0.80, 1.16, 0.40), (0.90, 1.26, 0.46), (0.91, 1.27, 0.60), (0.80, 1.14, 0.70))], "Cream")
+    trim = oval(0.915, 1.275, 0.625, 72, 0.08)
+    p.loft([[tuple(Vector(q) + Vector((q[0], 0, q[2])).normalized() * 0.026 * math.cos(b) + Vector((0, 0.026 * math.sin(b), 0))) for b in (2 * math.pi * k / 8 for k in range(8))] for q in trim], "Chrome", caps=False)
 
-    # Auspuffrohre hinten
+    # Lederwulst um den Sitz, Kissen für Kissen
+    p.loft([[(x, y, z - 0.14) for x, y, z in ring] for ring in spun(((0.5, 0.95), (0.5, 1.13)), 40)], "Dark")
+    loops, count = [], 120
+    for i in range(count):
+        a = 2 * math.pi * i / count
+        puff = 0.088 * (0.80 + 0.26 * abs(math.sin(a * 9)) ** 0.5)
+        out = Vector((math.sin(a), 0, math.cos(a)))
+        middle = Vector((out.x * 0.53, 1.10 - 0.05 * out.z, out.z * 0.53 - 0.14))
+        loops.append([tuple(middle + (out * math.cos(b) + Vector((0, 1, 0)) * math.sin(b)) * puff) for b in (2 * math.pi * k / 10 for k in range(10))])
+    p.loft(loops, "Leather", caps=False)
+    for i in range(4):
+        x = (i - 1.5) * 0.17
+        pipe(p, ((x, 1.0, -0.62), (x, 1.35, -0.70), (x * 0.96, 1.62 - 0.05 * abs(i - 1.5), -0.80)), 0.088, "Leather", 14, 4)
+        egg(p, (x * 0.96, 1.62 - 0.05 * abs(i - 1.5), -0.80), (0.088, 0.088, 0.088), "Leather", rings=10, sides=14)
+
+    # Lampen, ihre Lider sind eigene Teile
+    upright = Matrix.Rotation(math.radians(90), 3, "X")
     for s in (-1, 1):
-        tilt = Matrix.Rotation(math.radians(18), 3, "X")
-        shape = bmesh.new()
-        bmesh.ops.create_cone(shape, cap_ends=True, segments=18, radius1=0.1, radius2=0.085, depth=0.5)
-        p.add(shape, "Chrome", (s * 0.42, 0.78, -1.28), tilt, 0.015, 2)
-        shape = bmesh.new()
-        bmesh.ops.create_cone(shape, cap_ends=True, segments=18, radius1=0.07, radius2=0.07, depth=0.02)
-        p.add(shape, "Dark", (s * 0.42, 0.702, -1.525), tilt)
+        egg(p, (s * LAMP[0], LAMP[1], LAMP[2]), (0.19, 0.19, 0.19), "PlayerOne", rings=12, sides=24)
+        egg(p, (s * LAMP[0], LAMP[1], LAMP[2] + 0.05), (0.185, 0.185, 0.17), "Light", rings=14, sides=24)
+        torus(p, (s * LAMP[0], LAMP[1], LAMP[2] + 0.07), 0.19, 0.024, "Chrome", upright, sides=32, around_wire=8)
+    # Kühlergrill
+    egg(p, (0, 0.72, 1.17), (0.27, 0.125, 0.06), "Dark", rings=10, sides=28)
+    torus(p, (0, 0.72, 1.19), 1.0, 0.03, "Chrome", upright, (0.27, 0.125), 40, 8)
+    for i in range(9):
+        x = (i - 4) * 0.055
+        p.tube((x, 0.72, 1.215), 0.013, 0.22 * math.sqrt(1 - (x / 0.28) ** 2), "Chrome", "y", 8)
+
+    # Zielscheiben: hier zählt der Treffer
+    for s in (-1, 1):
+        face = Matrix.Rotation(s * math.radians(-68), 3, "Z") @ Matrix.Rotation(0, 3, "Y")
+        middle = Vector((s * 0.86, 0.93, -0.16))
+        for radius, height, color in ((0.29, 0.05, "Cream"), (0.225, 0.062, "Target"), (0.155, 0.07, "Cream"), (0.085, 0.078, "Target")):
+            p.loft([[tuple(middle + face @ Vector(q)) for q in ring] for ring in spun(((radius, 0.0), (radius, height - 0.004), (radius - 0.008, height)), 36)], color)
+        torus(p, middle, 0.305, 0.04, "Chrome", face, sides=40, around_wire=10)
+        # Auspuff
+        pipe(p, ((s * 0.36, 0.66, -1.05), (s * 0.38, 0.68, -1.32), (s * 0.40, 0.86, -1.52)), (0.075, 0.08, 0.095), "Chrome", 18, 7)
+        end = Vector((0, 0.18, -0.2)).normalized()
+        turn = Vector((0, 1, 0)).rotation_difference(end).to_matrix()
+        p.loft([[tuple(Vector((s * 0.40, 0.86, -1.52)) + turn @ Vector(q)) for q in ring] for ring in spun(((0.08, 0.0), (0.075, 0.012)), 18)], "Dark")
     # Lager für den Aufziehschlüssel
-    p.tube((0, 0.95, -1.12), 0.12, 0.2, "Chrome", "z", 18, 0.03, steps=2)
+    p.tube((0, 0.98, -1.15), 0.10, 0.2, "Chrome", "z", 18, 0.03, steps=2)
 
-    # Fahrer ohne Kopf, Arme, Lenkrad
-    egg(p, (0, 1.02, -0.27), (0.3, 0.34, 0.26), "Fur", rings=12, sides=20)
-    wheel = Matrix.Rotation(math.radians(-62), 3, "X")
-    torus(p, (0, 1.3, 0.2), 0.2, 0.038, "Dark", wheel, sides=28, around_wire=8)
-    p.box((0, 1.28, 0.2), (0.36, 0.03, 0.05), "Dark", 0.01, 1, None, wheel)
-    p.tube((0, 1.19, 0.25), 0.035, 0.2, "Chrome", "y", 10)
-    for s in (-1, 1):
-        egg(p, (s * 0.25, 1.18, -0.04), (0.085, 0.085, 0.24), "Fur", Matrix.Rotation(math.radians(-24), 3, "X"), 10, 14)
-        egg(p, (s * 0.2, 1.31, 0.16), (0.095, 0.1, 0.095), "Paw", rings=10, sides=14)
+    # Lenkrad
+    wheel = Matrix.Rotation(math.radians(58), 3, "X")
+    torus(p, (0, 1.33, 0.27), 0.215, 0.036, "Leather", wheel, sides=36, around_wire=10)
+    for turn in (90, 210, 330):
+        spoke = Vector((math.sin(math.radians(turn)), 0, math.cos(math.radians(turn)))) * 0.2
+        pipe(p, ((0, 1.33, 0.27), Vector((0, 1.33, 0.27)) + wheel @ spoke), 0.016, "Chrome", 8, 2)
+    egg(p, (0, 1.33, 0.27), (0.05, 0.05, 0.05), "Chrome", rings=8, sides=14)
+    pipe(p, ((0, 1.33, 0.27), (0, 1.05, 0.42)), 0.028, "Dark", 10, 2)
     return p.finish()
 
 
 def scooter_ring():
-    """Luftring aus prallen Kissen."""
+    """Aufblasbarer Ring: vorn und hinten schwarz, an den Seiten gestreift. Zwölf pralle Kissen und eine Naht."""
     p = Part("Scooter_Ring")
-    loops, count, cushions = [], 126, 18
+    count, cushions = 240, 12
+    loops, colors = [], []
     for i in range(count):
         a = 2 * math.pi * i / count
-        puff = TUBE * (0.86 + 0.2 * abs(math.sin(a * cushions / 2)) ** 0.6)
+        seam = abs((i / count * cushions + 0.5) % 1 - 0.5) * 2        # 0 an der Naht, 1 in der Kissenmitte
+        puff = 1.02 - 0.13 * math.exp(-(seam / 0.09) ** 2) - 0.05 * (1 - seam) ** 2
         out = Vector((math.sin(a) / RING[0], 0, math.cos(a) / RING[1])).normalized()
-        middle = Vector((math.sin(a) * RING[0], 0.31, math.cos(a) * RING[1]))
-        loops.append([tuple(middle + (out * math.cos(b) + Vector((0, 1, 0)) * math.sin(b)) * puff) for b in (2 * math.pi * k / 12 for k in range(12))])
-    p.loft(loops, "Rubber", caps=False)
-    p.loft([oval(0.9, 1.3, 0.14, 32), oval(0.92, 1.32, 0.4, 32)], "Dark")
+        middle = Vector((math.sin(a) * RING[0], 0.36, math.cos(a) * RING[1]))
+        loops.append([tuple(middle + (out * math.cos(b) * TUBE + Vector((0, 1, 0)) * math.sin(b) * 0.31) * puff) for b in (2 * math.pi * k / 18 for k in range(18))])
+        side = (i + 0.5) / count * 360 % 180
+        colors.append("Rubber" if not 36 <= side < 144 else "PlayerOne" if int((side - 36) / 6) % 2 == 0 else "Cream")
+    p.loft(loops, colors, caps=False)
+    cord = [(Vector((math.sin(a) * RING[0], 0.35, math.cos(a) * RING[1])) + Vector((math.sin(a) / RING[0], 0, math.cos(a) / RING[1])).normalized() * (TUBE + 0.004)) for a in (2 * math.pi * i / 96 for i in range(96))]
+    p.loft([[tuple(q + Vector((q.x, 0, q.z)).normalized() * 0.018 * math.cos(b) + Vector((0, 0.018 * math.sin(b), 0))) for b in (2 * math.pi * k / 8 for k in range(8))] for q in cord], "Rubber", caps=False)
+    p.loft([oval(0.88, 1.28, 0.14, 32), oval(0.9, 1.3, 0.42, 32)], "Dark")
     return p.finish()
 
 
@@ -107,9 +130,11 @@ def scooter_lid():
     """Augenlid für einen Scheinwerfer, Drehpunkt in der Lampenmitte. Zeigt nach vorn oben."""
     p = Part("Scooter_Lid")
     shape = bmesh.new()
-    bmesh.ops.create_uvsphere(shape, u_segments=24, v_segments=14, radius=0.245)
+    bmesh.ops.create_uvsphere(shape, u_segments=32, v_segments=20, radius=0.25)
     bmesh.ops.bisect_plane(shape, geom=shape.verts[:] + shape.edges[:] + shape.faces[:], plane_co=(0, 0.02, 0), plane_no=(0, -1, 0), clear_outer=True)
-    p.add(shape, "PlayerOne")
+    rim = [e for e in shape.edges if e.is_boundary]
+    bmesh.ops.contextual_create(shape, geom=rim)
+    p.add(shape, "PlayerOne", bevel=0.012, steps=2)
     return p.finish()
 
 
@@ -131,62 +156,8 @@ def spring():
     return p.finish()
 
 
-# Köpfe, Drehpunkt am Hals, Blick nach +z
-
-def eyes(p, spread, height, front, size, lid, tilt):
-    """Kulleraugen mit grimmigen Lidern."""
-    for s in (-1, 1):
-        egg(p, (s * spread, height, front), (size, size, size), "EyeWhite")
-        egg(p, (s * (spread - 0.02), height - 0.02, front + size * 0.86), (size * 0.36, size * 0.42, size * 0.22), "Dark", rings=10, sides=16)
-        egg(p, (s * (spread - 0.02) + 0.02, height + 0.025, front + size * 1.04), (0.018, 0.018, 0.014), "EyeWhite", rings=6, sides=8)
-        shape = bmesh.new()
-        bmesh.ops.create_uvsphere(shape, u_segments=22, v_segments=14, radius=size * 1.09)
-        bmesh.ops.bisect_plane(shape, geom=shape.verts[:] + shape.edges[:] + shape.faces[:], plane_co=(0, size * 0.3, 0), plane_no=(0, -1, 0), clear_outer=True)
-        p.add(shape, lid, (s * spread, height, front), Matrix.Rotation(s * math.radians(tilt), 3, "Z") @ Matrix.Rotation(math.radians(12), 3, "X"))
-
-
-def head_bull():
-    p = Part("Head_Bull")
-    egg(p, (0, 0.44, 0), (0.46, 0.47, 0.44), "Bull")
-    egg(p, (0, 0.24, 0.34), (0.34, 0.235, 0.22), "Snout")
-    for s in (-1, 1):
-        egg(p, (s * 0.13, 0.28, 0.545), (0.055, 0.065, 0.03), "BullDark", rings=8, sides=12)
-        egg(p, (s * 0.52, 0.48, -0.03), (0.17, 0.09, 0.06), "Bull", Matrix.Rotation(s * math.radians(-18), 3, "Z"), 10, 16)
-        # Horn: gebogener Kegel
-        loops = []
-        for i in range(9):
-            t = i / 8
-            middle = Vector((s * (0.33 + 0.27 * math.sin(t * 1.5)), 0.72 + 0.40 * t * t + 0.03 * t, -0.02 + 0.05 * t))
-            r = 0.115 * (1 - t) ** 0.7 + 0.008
-            side = Vector((math.cos(t * 1.4), -s * math.sin(t * 1.4) * 0.6, 0)).normalized()
-            up = Vector((0, 0, 1))
-            loops.append([tuple(middle + (side * math.cos(b) + up * math.sin(b)) * r) for b in (2 * math.pi * k / 14 for k in range(14))])
-        p.loft(loops, "Horn")
-    # Tolle
-    for x, z, r in ((-0.1, 0.05, 0.12), (0.0, 0.1, 0.14), (0.1, 0.05, 0.12), (0.0, -0.05, 0.13)):
-        egg(p, (x, 0.89, z), (r * 0.8, r * 0.85, r * 1.25), "BullDark", rings=10, sides=14)
-    torus(p, (0, 0.13, 0.54), 0.085, 0.02, "Gold", Matrix.Rotation(math.radians(80), 3, "X"), sides=22, around_wire=8)
-    eyes(p, 0.18, 0.53, 0.33, 0.165, "Bull", 16)
-    return p.finish()
-
-
-def head_penguin():
-    p = Part("Head_Penguin")
-    egg(p, (0, 0.46, 0), (0.42, 0.49, 0.41), "Penguin")
-    for s in (-1, 1):
-        egg(p, (s * 0.17, 0.40, 0.14), (0.225, 0.33, 0.30), "EyeWhite")
-    egg(p, (0, 0.40, 0.44), (0.17, 0.075, 0.2), "Beak", Matrix.Rotation(math.radians(6), 3, "X"))
-    egg(p, (0, 0.32, 0.40), (0.13, 0.05, 0.14), "Beak", Matrix.Rotation(math.radians(20), 3, "X"))
-    eyes(p, 0.155, 0.555, 0.31, 0.155, "Penguin", 14)
-    # Bommelmütze
-    p.loft(spun(((0.45, 0.72), (0.44, 0.82), (0.385, 0.95), (0.27, 1.06), (0.12, 1.12), (0.02, 1.13))), "Hat")
-    torus(p, (0, 0.735, 0), 0.435, 0.085, "Wool", sides=36, around_wire=12)
-    egg(p, (0, 1.2, 0), (0.14, 0.14, 0.14), "Wool")
-    return p.finish()
-
-
 def scooter_hull():
-    """Unsichtbare Stoßform des Luftrings."""
+    """Unsichtbare Stoßform des Luftrings, 2,5 x 3,3 m. Bestimmt Fahrgefühl und Treffer, nicht verändern."""
     p = Part("Car_Hull")
     p.loft([oval(RING[0] + TUBE, RING[1] + TUBE, y, 32) for y in (0.12, 0.55)], "Rubber")
     return p.finish()
@@ -218,12 +189,21 @@ def toy_block():
 
 
 def rug():
-    """Runder Teppich mit Ringen. Die Farbringe liegen knapp übereinander, damit nichts flimmert."""
+    """Runder Flauschteppich. Unity lässt den Flor 10 cm nach oben wachsen, die Farben stecken in den Punkten."""
     p = Part("Rug")
-    p.loft(spun(((19.4, 0.0), (19.4, 0.012), (18.9, 0.02)), 96), "RugCream")
-    disc = lambda radius, y, color: p.flat([[(math.sin(2 * math.pi * i / 96) * radius, math.cos(2 * math.pi * i / 96) * radius) for i in range(96)]], y, color)
-    for i, (radius, color) in enumerate(((18.2, "RugTeal"), (12.6, "RugCream"), (11.7, "RugOrange"), (4.9, "RugCream"), (4.1, "RugTeal"))):
-        disc(radius, 0.024 + 0.005 * i, color)
+    teal, orange, cream = paint(0x1A7E80), paint(0xF4663C), paint(0xF4DAC4)
+    for inner, outer, color in ((0, 4.1, teal), (4.1, 4.9, cream), (4.9, 11.7, orange), (11.7, 12.6, cream), (12.6, 18.2, teal), (18.2, 19.4, cream)):
+        radii = [inner + (outer - inner) * i / 3 for i in range(4)] if inner else [0.02, outer / 2, outer]
+        shape = bmesh.new()
+        rows = [[shape.verts.new(around(r, 2 * math.pi * k / 120)) for k in range(120)] for r in radii]
+        for one, two in zip(rows, rows[1:]):
+            for k in range(120):
+                shape.faces.new((one[k], one[(k + 1) % 120], two[(k + 1) % 120], two[k]))
+        bmesh.ops.recalc_face_normals(shape, faces=shape.faces)
+        shape.normal_update()
+        if next(iter(shape.faces)).normal.y < 0:
+            bmesh.ops.reverse_faces(shape, faces=shape.faces)
+        p.add(shape, "Rug", tint=lambda q, color=color: color)
     return p.finish()
 
 
@@ -269,6 +249,40 @@ def sofa():
     return p.finish()
 
 
+def cotton():
+    """Wattebausch, wie er unter jedem Sofa liegt."""
+    p = Part("Cotton")
+    soft(p, [((0, 0.62, 0), (0.95, 0.72, 0.8)), ((0.95, 0.45, 0.2), (0.62, 0.5, 0.6)), ((-0.85, 0.42, 0.35), (0.6, 0.46, 0.55)), ((0.2, 0.36, 0.85), (0.6, 0.4, 0.5)),
+             ((-1.65, 0.27, 0.6), (0.38, 0.3, 0.36)), ((0.3, 1.05, -0.1), (0.5, 0.42, 0.46))], "Cotton", voxel=0.08, smooth=4)
+    return p.finish()
+
+
+def carton():
+    """Pappkarton mit heruntergeklappter Lasche und rotem Klebeband."""
+    p = Part("Carton")
+    p.box((0, 1.7, 0), (6.4, 3.4, 4.8), "Card", 0.07, 2)
+    p.box((0, 3.42, 0), (6.42, 0.03, 0.42), "Tape", 0.0)
+    for s in (-1, 1):
+        p.box((s * 3.215, 2.9, 0), (0.03, 1.05, 0.42), "Tape", 0.0)
+    flap = Matrix.Rotation(math.radians(32), 3, "Z")
+    middle = Vector((-5.75, 1.72, 0))
+    p.box(middle, (6.0, 0.12, 4.6), "Card", 0.04, 1, None, flap)
+    p.box(middle + flap @ Vector((0, 0.075, 0)), (6.0, 0.02, 0.42), "Tape", 0.0, 1, None, flap)
+    return p.finish()
+
+
+def backdrop():
+    """Nahtlose Hohlkehle für die Menübühne: Boden läuft weich in die Wand."""
+    p = Part("Backdrop")
+    line = [(-40, 0), (0, 0), (9, 0)] + [(9 + 9 * math.sin(a), 9 - 9 * math.cos(a)) for a in (math.radians(9 * i) for i in range(1, 11))] + [(18, 40)]
+    shape = bmesh.new()
+    rows = [[shape.verts.new((x, y, z)) for x in (-60, 60)] for z, y in line]
+    for a, b in zip(rows, rows[1:]):
+        shape.faces.new((a[0], b[0], b[1], a[1]))
+    p.add(shape, "Studio")
+    return p.finish()
+
+
 # ---------- Treffer ----------
 
 def burst():
@@ -302,80 +316,7 @@ def screw():
 
 # ---------- Ausgabe ----------
 
-COLORS = {"PlayerOne": 0xE3202B, "PlayerTwo": 0x1E88E0, "Dark": 0x1C1A1E, "Cream": 0xF6E6C8, "Light": 0xFFFBEA, "Chrome": 0xD5DAE2, "Gold": 0xE5A21A,
-          "Rubber": 0x1D1B1F, "Fur": 0x3A1C12, "Paw": 0x24110B, "Bull": 0x5A2A18, "BullDark": 0x2C130B, "Snout": 0xF0937F, "Horn": 0xF5E3BE,
-          "Penguin": 0x14193C, "EyeWhite": 0xFFFFFF, "Beak": 0xF77A1E, "Hat": 0xEF4B37, "Wool": 0xEFE0C6}
-
-
-def look(name, rgb):
-    linear = [((c / 255 + 0.055) / 1.055) ** 2.4 if c > 10 else c / 3294 for c in (rgb >> 16, rgb >> 8 & 255, rgb & 255)]
-    material = bpy.data.materials.get(name) or bpy.data.materials.new(name)
-    material.use_nodes = True
-    shader = material.node_tree.nodes["Principled BSDF"]
-    shader.inputs["Base Color"].default_value = (*linear, 1)
-    shader.inputs["Metallic"].default_value = 1.0 if name in ("Chrome", "Gold") else 0.0
-    shader.inputs["Roughness"].default_value = {"Chrome": 0.12, "Gold": 0.2, "Wool": 0.9, "Hat": 0.7, "Rubber": 0.42}.get(name, 0.22)
-    return material
-
-
-def render(path, things, target, offset, width, size):
-    scene = bpy.context.scene
-    for thing in scene.objects:
-        if thing.type == "MESH":
-            thing.hide_render = thing not in things
-    scene.camera.data.ortho_scale = width
-    target = Vector(target)
-    scene.camera.location = target + Vector(offset)
-    scene.camera.rotation_euler = (target - scene.camera.location).to_track_quat("-Z", "Y").to_euler()
-    scene.render.resolution_x = scene.render.resolution_y = size
-    scene.render.filepath = path
-    bpy.ops.render.render(write_still=True)
-
-
-def set_up_studio():
-    for name, rgb in COLORS.items():
-        look(name, rgb)
-    scene = bpy.context.scene
-    world = bpy.data.worlds.new("w")
-    world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (1.0, 0.86, 0.68, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = 0.55
-    scene.world = world
-    for energy, size, place in ((900, 3, (-4, -6, 7)), (350, 4, (6, -4, 3)), (500, 2, (2, 6, 6))):
-        lamp = bpy.data.objects.new("lamp", bpy.data.lights.new("lamp", "AREA"))
-        lamp.data.energy, lamp.data.size, lamp.location = energy, size, place
-        lamp.rotation_euler = (Vector((0, 0, 1)) - lamp.location).to_track_quat("-Z", "Y").to_euler()
-        scene.collection.objects.link(lamp)
-    camera = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    camera.data.type = "ORTHO"
-    scene.collection.objects.link(camera)
-    scene.camera = camera
-    scene.render.film_transparent = True
-    scene.view_settings.view_transform = "Standard"
-
-
-def place(part, x=0.0, y=0.0, z=0.0, scale=(1, 1, 1)):
-    """Setzt ein fertiges Teil an eine Stelle in Unity-Koordinaten."""
-    part.location, part.scale = Vector((-x, -z, y)), (scale[0], scale[2], scale[1])
-    return part
-
-
-body, ring, lid, key, neck = scooter_body(), scooter_ring(), scooter_lid(), scooter_key(), spring()
-bull, penguin = head_bull(), head_penguin()
-export("Car", [body, ring, lid, key, neck, bull, penguin])
+export("Car", [scooter_body(), scooter_ring(), scooter_lid(), scooter_key(), spring()])
 export("CarHull", [scooter_hull()])
-export("Arena", [stacker(), toy_block(), rug(), book(), pencil(), marble(), sofa()])
+export("Arena", [stacker(), toy_block(), rug(), book(), pencil(), marble(), sofa(), cotton(), carton(), backdrop()])
 export("Effects", [burst(), star_bit(), screw()])
-
-set_up_studio()
-second_lid = lid.copy()
-bpy.context.scene.collection.objects.link(second_lid)
-for part, x in ((lid, 0.475), (second_lid, -0.475)):
-    place(part, x, 0.79, 1.05).rotation_euler = (math.radians(-25), math.radians(-14 if x > 0 else 14), 0)
-place(key, 0, 0.95, -1.2)
-place(neck, 0, 1.3, -0.24, (1, 0.34, 1))
-for head in (bull, penguin):
-    place(head, 0, 1.6, -0.22)
-render(os.path.join(ICON, "Icon.png"), [body, ring, lid, second_lid, key, neck, bull], (0, 0, 1.25), (-4, -7, 3.4), 3.7, 512)
-render(os.path.join(ICON, "Boller.png"), [bull, neck], (0, 0.22, 2.05), (-2.2, -6, 0.9), 1.55, 256)
-render(os.path.join(ICON, "Frieda.png"), [penguin, neck], (0, 0.22, 2.16), (2.2, -6, 0.9), 1.65, 256)

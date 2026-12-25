@@ -8,8 +8,10 @@ namespace Trunkd
     /// </summary>
     public sealed class CarVisual : MonoBehaviour
     {
-        const float NeckLength = 0.34f;
+        const float NeckLength = 0.24f;
         const float HeadTurn = 28f;
+        /// So weit schaut der Kopf nach oben, damit man von der Kamera aus das Gesicht sieht.
+        const float LookUp = 15f;
 
         [SerializeField] CarController car;
         [SerializeField] Transform bodyRoot;
@@ -19,6 +21,7 @@ namespace Trunkd
         [SerializeField] Transform key;
         [Tooltip("Lider der Scheinwerfer, links und rechts.")]
         [SerializeField] Transform[] lids;
+        [SerializeField] Driver driver;
 
         [Header("Neigung der Karosserie")]
         [SerializeField] float rollPerSideSpeed = 1.5f;
@@ -56,6 +59,7 @@ namespace Trunkd
             headTilt.Kick(new Vector3(-local.z, 0f, local.x) * (420f * strength));
             headStretch.Kick(Vector3.up * (16f * strength));
             ringSquash.Kick(new Vector3(Mathf.Abs(local.x), 0f, Mathf.Abs(local.z)) * (-7f * strength));
+            if (driver != null) driver.Kick(local, strength);
             if (strength > 0.5f) surprisedFor = 0.4f + 0.3f * strength;
         }
 
@@ -127,7 +131,7 @@ namespace Trunkd
             neck.localRotation = Quaternion.Slerp(Quaternion.identity, tilt, 0.7f);
             neck.localScale = new Vector3(1f, length, 1f);
             head.localPosition = neck.localPosition + neck.localRotation * Vector3.up * (length - 0.04f);
-            head.localRotation = tilt * Quaternion.Euler(0f, headYaw, 0f);
+            head.localRotation = tilt * Quaternion.Euler(0f, headYaw, 0f) * Quaternion.Euler(-LookUp, 0f, 0f);
         }
 
         void SquashRing(float dt)
@@ -147,7 +151,8 @@ namespace Trunkd
             float target = surprisedFor > 0f ? -62f : blinking ? 48f : Mathf.Lerp(-22f, 6f, pace);
             lidAngle = Mathf.Lerp(lidAngle, target, 1f - Mathf.Exp(-28f * dt));
             for (int i = 0; i < lids.Length; i++)
-                lids[i].localRotation = Quaternion.Euler(lidAngle, 0f, i == 0 ? -14f : 14f);
+                lids[i].localRotation = Quaternion.Euler(lidAngle, 0f, i == 0 ? -8f : 8f);
+            if (driver != null) driver.Move(pace, car.Steer, car.IsBoosting || lookDirection != null, surprisedFor > 0f, blinking, dt);
         }
     }
 }

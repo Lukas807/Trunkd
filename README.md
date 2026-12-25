@@ -72,18 +72,24 @@ Neue Spielfelder entstehen in `Tools/BuildScene.cs` (`BuildMaps`). Ob ein Rand o
 | `Vehicle` | Fahrphysik, Fahrwerte, wackelnde Köpfe und Luftringe, Reifenspuren, Qualm, Nitroflammen, Scheinwerfer, Motor- und Reifengeräusche |
 | `Input` | Tastatur und Gamepads den Spielern zuordnen |
 | `Hits` | Bewertung der Zusammenstöße: gestreift, satt oder Volltreffer |
-| `Effects` | Knockout-Szene, Rempler-Effekte, kurzer Zeitstopp, Sounds |
-| `Match` | Regeln, Punktestand, Rundenablauf, HUD, Startmenü und Pause (Aussehen in `Assets/Trunkd/UI`) |
+| `Effects` | Knockout-Szene, Rempler-Effekte, kurzer Zeitstopp, Sounds, Fell, Zuschauer am Rand |
+| `Match` | Regeln, Punktestand, Rundenablauf, HUD, Startmenü mit Bühne und Pause (Aussehen in `Assets/Trunkd/UI`) |
 | `Arena` | Spielfelder mit Umriss, Bande, Untergründen, Hindernissen und Schlüsseln, Schrumpfen, Aufstellen der Autos |
 | `Online` | Spiel erstellen und beitreten, Abgleich zwischen beiden PCs (siehe `NETWORKING.md`) |
 | `Camera` | Kamera, die beide Autos im Bild hält |
 | `Common` | Farbpalette, Namen der Fahrer |
 
-`Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nichts im Ordner `Settings`.
+Auf schwachen PCs nimmt `Effects/SmoothRide.cs` von selbst erst das Fell, dann die Auflösung zurück. Dann steht „Sparstufe“ im Protokoll.
 
-`Tools/make_models.py` baut alle Modelle, die Porträts und das Programmsymbol neu: `blender -b --factory-startup -P Tools/make_models.py`
+`Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nicht die Fahrwerte und Regeln im Ordner `Settings`. Der Bildlook `GameLook` wird neu gesetzt.
+
+`Tools/make_models.py` baut Scooter, Spielzimmer und Treffer-Teile neu: `blender -b --factory-startup -P Tools/make_models.py`
+
+`Tools/make_drivers.py` baut auf dieselbe Weise die vier Figuren. Ihr Fell wächst erst im Spiel (`Effects/Fluff.cs` und `Shaders/Fluff.shader`), Länge und Dichte stehen in den Materialien.
 
 `Tools/make_maps.py` baut die Modelle der vier weiteren Spielfelder, der Schlüssel und der Nitroflamme auf dieselbe Weise.
+
+`Tools/Portraits.cs` fotografiert Porträts und Programmsymbol im laufenden Spiel, der Aufruf steht oben in der Datei.
 
 `Tools/make_textures.py` berechnet die Texturen neu (Python mit numpy, zum Beispiel das aus Blender).
 

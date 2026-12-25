@@ -82,11 +82,6 @@ def tiles(size, count, gap, soft=3.0):
 
 
 y, x = np.mgrid[0:512, 0:512]
-check = ((x // 256 + y // 256) % 2)[..., None]
-weave = (0.95 + 0.05 * noise(512, 128, 128))[..., None]
-save("Checker", (np.array([0.365, 0.70, 0.70]) * (1 - check) + np.array([1.0, 0.90, 0.775]) * check) * weave)
-joint = tiles(512, 2, 3)[..., None]
-save("Tiles", (0.45 + 0.55 * joint) * (0.93 + 0.07 * noise(512, 2, 2))[..., None] * np.ones(3))
 joint = tiles(512, 2, 2)[..., None]
 save("TilesLight", np.array([0.10, 0.46, 0.49]) * joint + np.array([0.72, 0.86, 0.86]) * (1 - joint))
 fine, coarse = 1 - tiles(1024, 2, 2, 2.0), 1 - tiles(1024, 10, 0.2, 1.0)
@@ -98,3 +93,16 @@ height = 1.0 * noise(512, 220, 220) + 1.6 * noise(512, 50, 50) + 2.4 * noise(512
 dx, dy = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) * 1.1, (np.roll(height, -1, 0) - np.roll(height, 1, 0)) * 1.1
 length = np.sqrt(dx ** 2 + dy ** 2 + 1)
 save("SandNormal", np.stack([-dx / length, -dy / length, 1 / length], 2) * 0.5 + 0.5)
+
+
+# ---------- Zielscheibe für die Rundenpunkte ----------
+
+y, x = (np.mgrid[0:128, 0:128] - 63.5) / 62
+r = np.sqrt(x * x + y * y)[..., None]
+band = lambda edge: np.clip((edge - r) * 40, 0, 1)
+red, cream = np.array([0.88, 0.22, 0.16]), np.array([1.0, 0.95, 0.87])
+target = cream * np.ones((128, 128, 3))
+for edge, color in ((0.86, red), (0.58, cream), (0.32, red)):
+    target = target * (1 - band(edge)) + color * band(edge)
+OUT = os.path.join(os.getcwd(), "Assets", "Trunkd", "Icon")
+save("Target", target)

@@ -1,10 +1,10 @@
 /* Farben wie in Palette.cs */
 .hud, .menu {
-    --one: #E3202B;
-    --two: #1E88E0;
-    --yellow: #FFC21E;
-    --ink: #1A171E;
-    --paper: #FFF1DA;
+    --one: #DF2A20;
+    --two: #2A6FDC;
+    --yellow: #FFBE3C;
+    --ink: #43210F;
+    --paper: #FFF3DF;
     position: absolute;
     left: 0; top: 0; right: 0; bottom: 0;
     -unity-font-definition: url("Fonts/LilitaOne-Regular.ttf");
@@ -37,9 +37,9 @@
     align-items: center;
     background-color: var(--paper);
     border-color: var(--ink);
-    border-width: 5px;
-    border-bottom-width: 14px;
-    border-radius: 26px;
+    border-width: 4px;
+    border-bottom-width: 12px;
+    border-radius: 44px;
 }
 .chip { padding: 10px 24px 8px 14px; }
 .chip__name { font-size: 40px; color: var(--ink); margin: 0; padding: 0; }
@@ -69,7 +69,7 @@
     border-radius: 19px;
     border-width: 5px;
     border-color: var(--ink);
-    background-color: rgba(26, 23, 30, 0.72);
+    background-color: rgba(67, 33, 15, 0.72);
     overflow: hidden;
     justify-content: center;
 }
@@ -77,7 +77,7 @@
     position: absolute;
     left: 0; top: 0; bottom: 0;
     width: 50%;
-    background-color: #FF8A1E;
+    background-color: #F4703A;
 }
 .nitro__label { font-size: 20px; letter-spacing: 3px; margin: 0; padding: 0 0 0 14px; color: var(--paper); }
 .nitro--full .nitro__fill { background-color: var(--yellow); }
@@ -119,19 +119,23 @@
     border-radius: 18px;
     border-width: 5px;
     border-color: var(--ink);
-    background-color: rgba(26, 23, 30, 0.14);
+    background-color: rgba(67, 33, 15, 0.14);
     transition-property: scale, background-color;
     transition-duration: 0.3s;
     transition-timing-function: ease-out-back;
 }
-.pip--won { background-color: var(--yellow); scale: 1.2 1.2; }
+/* Gewonnene Runde: kleine Zielscheibe wie an den Scootern */
+.pip--won { background-color: var(--paper); background-image: url("../Icon/Target.png"); scale: 1.35 1.35; border-width: 3px; }
 
 .timer {
     font-size: 84px;
     padding: 4px 44px 8px 44px;
     min-width: 200px;
     -unity-text-align: middle-center;
-    border-radius: 26px;
+    border-radius: 44px;
+    border-width: 4px;
+    border-bottom-width: 12px;
+    border-color: #2C140A;
     background-color: var(--ink);
     color: var(--paper);
 }
@@ -189,10 +193,10 @@
 }
 .goal {
     font-size: 58px;
-    padding: 12px 44px 16px 44px;
-    border-radius: 26px;
-    border-width: 5px;
-    border-bottom-width: 14px;
+    padding: 12px 52px 16px 52px;
+    border-radius: 48px;
+    border-width: 4px;
+    border-bottom-width: 12px;
     border-color: var(--ink);
     background-color: var(--yellow);
     color: var(--ink);
@@ -213,7 +217,7 @@
     font-size: 26px;
     margin: -8px 0 0 0;
     padding: 0;
-    color: #C2410C;
+    color: #D9481C;
     -unity-font-definition: url("Fonts/Baloo2.ttf");
     -unity-font-style: bold;
 }
@@ -234,12 +238,14 @@
     align-items: center;
     justify-content: space-between;
     padding: 34px 0 34px 0;
-    background-color: rgba(26, 23, 30, 0.3);
+    background-color: rgba(67, 33, 15, 0.3);
 }
+/* Auf der orangen Bühne braucht das Menü keinen Schleier */
+.menu--stage { background-color: rgba(0, 0, 0, 0); }
 .title { align-items: center; }
 .title__name {
-    font-size: 250px;
-    margin: -30px 0 -12px 0;
+    font-size: 215px;
+    margin: -26px 0 -10px 0;
     rotate: -3deg;
     color: var(--paper);
     -unity-text-outline-width: 16px;
@@ -253,9 +259,9 @@
     margin: 7px 0;
     padding: 6px 0 8px 0;
     -unity-text-align: middle-center;
-    border-radius: 24px;
-    border-width: 5px;
-    border-bottom-width: 12px;
+    border-radius: 42px;
+    border-width: 4px;
+    border-bottom-width: 11px;
     border-color: var(--ink);
     background-color: var(--paper);
     color: var(--ink);
@@ -270,7 +276,7 @@
     letter-spacing: 18px;
     padding: 0 40px 0 58px;
     margin-bottom: 18px;
-    border-radius: 24px;
+    border-radius: 40px;
     border-width: 5px;
     border-bottom-width: 14px;
     border-color: var(--ink);
@@ -283,7 +289,7 @@
     letter-spacing: 14px;
     -unity-text-align: middle-center;
     padding: 6px 0;
-    border-radius: 24px;
+    border-radius: 40px;
     border-width: 5px;
     border-color: var(--ink);
     background-color: var(--yellow);

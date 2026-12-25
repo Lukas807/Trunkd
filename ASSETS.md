@@ -2,11 +2,13 @@
 
 | Was | Quelle | Lizenz |
 |---|---|---|
-| Modelle in `Assets/Trunkd/Models` (Aufzieh-Scooter, Boller, Frieda, Teppich, Bauklötze, Stapeltürme, Bücher, Stifte, Murmeln, Sofa, Knall, Sterne, Schrauben) | mit Blender per Skript gebaut (`Tools/make_models.py`) | selbst erstellt |
+| Modelle in `Assets/Trunkd/Models` (Aufzieh-Scooter, Teppich, Bauklötze, Stapeltürme, Bücher, Stifte, Murmeln, Sofa, Karton, Watte, Menübühne, Knall, Sterne, Schrauben) | mit Blender per Skript gebaut (`Tools/make_models.py`) | selbst erstellt |
+| Figuren in `Drivers` und `Fans` (Boller, Frieda, Frosch, Ente) | mit Blender per Skript gebaut (`Tools/make_drivers.py`), Aussehen nach den Vorlagen des Projektinhabers | selbst erstellt |
+| Fell, Teppichflor und Rasen: Shader `Assets/Trunkd/Shaders/Fluff.shader` | im Projekt geschrieben | selbst erstellt |
 | Modelle der Spielfelder in `Kitchen`, `Bath`, `Sandbox`, `Desk` und `Boost` (Küchentisch, Badewanne, Sandkasten, Nachtschicht, Schlüssel, Nitroflamme) | mit Blender per Skript gebaut (`Tools/make_maps.py`) | selbst erstellt |
 | Pfützen und Kollisionsformen (`Puddle_*`, `Cylinder_*`, `Table_Hull`, `Panel_*`) in `Assets/Trunkd/Models` | im Projekt berechnet (`Tools/BuildScene.cs`) | selbst erstellt |
-| Programmsymbol und Porträts in `Assets/Trunkd/Icon` | mit Blender aus den eigenen Modellen gerendert | selbst erstellt |
-| Texturen in `Assets/Trunkd/Textures` (Dielen, Maserung, Flausch, Karos, Fliesen, Schneidematte, Sand) | rechnerisch erzeugt (`Tools/make_textures.py`) | selbst erstellt |
+| Programmsymbol und Porträts in `Assets/Trunkd/Icon` | im Spiel aus den eigenen Modellen fotografiert (`Tools/Portraits.cs`), Zielscheibe gerechnet (`Tools/make_textures.py`) | selbst erstellt |
+| Texturen in `Assets/Trunkd/Textures` (Dielen, Maserung, Flausch, Fliesen, Schneidematte, Sand) | rechnerisch erzeugt (`Tools/make_textures.py`) | selbst erstellt |
 | Spiegelung `Assets/Trunkd/Materials/RoomReflection.cubemap` | im Projekt berechnet (`Tools/BuildScene.cs`) | selbst erstellt |
 | Sounds in `Assets/Trunkd/Audio` | mit ElevenLabs Sound Effects (Modell v3) erzeugt, danach gekürzt und in der Lautstärke angeglichen | Nutzungsbedingungen von ElevenLabs, erzeugt mit einem bezahlten Tarif (Creator) |
 | Schrift `Assets/Trunkd/UI/Fonts/LilitaOne-Regular.ttf` | [Google Fonts: Lilita One](https://github.com/google/fonts/tree/main/ofl/lilitaone) | SIL Open Font License 1.1, Text liegt daneben |

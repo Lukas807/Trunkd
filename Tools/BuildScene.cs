@@ -24,6 +24,9 @@ public static class BuildScene
     const string BuildPath = "Builds/Windows/Trunkd.exe";
 
     static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
+    static readonly Dictionary<string, int> Shells = new Dictionary<string, int>();
+    /// Höhe des Teppichflors. Der Teppich liegt so tief, dass seine Spitzen genau auf Fahrbahnhöhe enden.
+    const float RugPile = 0.11f;
 
     public static string All()
     {
@@ -33,9 +36,9 @@ public static class BuildScene
 
         ApplyProjectSettings();
         BuildMaterials();
-        foreach (string model in new[] { "Car", "CarHull", "Arena", "Effects", "Kitchen", "Bath", "Sandbox", "Desk", "Boost" }) SetUpModel(model);
+        foreach (string model in new[] { "Car", "CarHull", "Drivers", "Fans", "Arena", "Effects", "Kitchen", "Bath", "Sandbox", "Desk", "Boost" }) SetUpModel(model);
         // Die Nase zeigt nach +z. Stimmt das nicht, sind die Achsen vertauscht.
-        CheckExtent("Car", "Head_Bull", new Vector3(-0.7f, 0f, -0.45f), new Vector3(0.7f, 1.2f, 0.65f), 0.15f);
+        CheckExtent("Drivers", "Bull_Head", new Vector3(-0.94f, 0.05f, -0.49f), new Vector3(0.94f, 1.34f, 0.76f), 0.15f);
         CheckExtent("Arena", "Block", new Vector3(-0.8f, 0f, -0.8f), new Vector3(0.8f, 1.6f, 0.8f), 0.15f);
         GameObject carPrefab = BuildCarPrefab(LoadOrCreate<CarTuning>("CarTuning"));
         BuildGameScene(carPrefab);
@@ -101,29 +104,46 @@ public static class BuildScene
     static void BuildMaterials()
     {
         Materials.Clear();
-        Mat("PlayerOne", Palette.PlayerOne, 0.86f);
-        Mat("PlayerTwo", Palette.PlayerTwo, 0.86f);
+        Mat("PlayerOne", Palette.PlayerOne, 0.74f);
+        Mat("PlayerTwo", Palette.PlayerTwo, 0.74f);
+        Mat("Stripe", Palette.Cream, 0.7f);
+        Mat("Leather", Palette.Leather, 0.62f);
+        Mat("Target", Palette.ToyRed, 0.6f);
+
+        // Figuren. Die Farben des Fells stecken in den Modellen (Tools/make_drivers.py).
+        Plush("Plush", Color.white, 0.17f, 52f, 20);
+        Mat("Lid", Palette.LidBrown, 0.45f);
+        Mat("LidBlue", Palette.LidBlue, 0.45f);
+        Mat("LidGreen", Palette.LidGreen, 0.6f);
+        Mat("IrisRim", Palette.Pupil, 0.9f);
+        Mat("IrisOrange", Palette.IrisOrange, 0.92f, 0f, 0.25f);
+        Mat("IrisBlue", Palette.IrisBlue, 0.92f, 0f, 0.25f);
+        Mat("IrisYellow", Palette.IrisYellow, 0.92f, 0f, 0.25f);
+        Mat("IrisGreen", Palette.IrisGreen, 0.92f, 0f, 0.25f);
+        Mat("Pupil", Palette.Pupil, 0.95f);
+        Mat("Shine", Color.white, 0.9f, 0f, 1f);
+        Mat("Mouth", Palette.Mouth, 0.5f);
+        Mat("NoseHole", Palette.BullDark, 0.3f);
+        Mat("Tongue", Palette.Tongue, 0.75f);
+        Mat("BandanaRed", Palette.PlayerOne, 0.18f);
+        Mat("BandanaYellow", Palette.ToyYellow, 0.18f);
+        Mat("Dot", Palette.Cream, 0.18f);
+        Mat("Scarf", Palette.Scarf, 0.14f);
+        Mat("Navy", Palette.LidBlue, 0.5f);
+        Mat("Cloth White", Palette.Wool, 0.2f);
+        Mat("Satin", Color.white, 0.68f, shader: "Universal Render Pipeline/Particles/Lit");
         Mat("Dark", Palette.Dark, 0.5f);
         Mat("Cream", Palette.Cream, 0.55f);
-        Mat("Light", Palette.Light, 0.8f, 0f, 0.55f);
+        Mat("Light", Palette.Lens, 0.8f, 0f, 0.35f);
         Mat("Chrome", Palette.Chrome, 0.9f, 1f);
         Mat("Gold", Palette.Gold, 0.84f, 1f);
         Mat("Rubber", Palette.Rubber, 0.58f);
-        Mat("Fur", Palette.BullDark, 0.55f);
-        Mat("Paw", Palette.BullDark, 0.55f);
-        Mat("Bull", Palette.Bull, 0.78f);
-        Mat("BullDark", Palette.BullDark, 0.75f);
-        Mat("Snout", Palette.Snout, 0.7f);
         Mat("Horn", Palette.Horn, 0.6f);
-        Mat("Penguin", Palette.Penguin, 0.84f);
         Mat("EyeWhite", Palette.EyeWhite, 0.8f);
         Mat("Beak", Palette.Beak, 0.7f);
-        Mat("Hat", Palette.Hat, 0.12f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 1.2f);
-        Mat("Wool", Palette.Wool, 0.08f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 1.6f);
 
-        foreach ((string name, Color color) in new[] { ("RugTeal", Palette.RugTeal), ("RugOrange", Palette.RugOrange), ("RugCream", Palette.RugCream) })
-            Mat(name, color, 0.1f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.22f);
-        Mat("Planks", Color.white, 0.52f, texture: "Planks", repeat: 1f / 21f);
+        Plush("Rug", Color.white, RugPile, 21f, 7, patches: 0.13f);
+        Mat("Planks", Palette.PlankTint, 0.5f, texture: "Planks", repeat: 1f / 21f);
         Mat("Wood", Palette.Wood, 0.42f, texture: "Grain", repeat: 0.5f);
         Mat("ToyRed", Palette.ToyRed, 0.6f);
         Mat("ToyBlue", Palette.ToyBlue, 0.6f);
@@ -134,19 +154,25 @@ public static class BuildScene
         Mat("MarbleBlue", Palette.MarbleBlue, 0.96f, 0.25f);
         Mat("MarbleGreen", Palette.MarbleGreen, 0.96f, 0.25f);
         Mat("MarblePink", Palette.MarblePink, 0.96f, 0.25f);
+        Plush("Cotton", Palette.Cotton, 0.14f, 38f, 12, shade: 0.16f, variation: 0.05f);
+        Mat("Card", Palette.Card, 0.12f);
+        Mat("Tape", Palette.ToyRed, 0.45f);
+        Mat("Studio", Palette.Studio, 0.05f);
         Mat("Sofa", Palette.Sofa, 0.15f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.12f);
         Mat("SofaLight", Palette.SofaLight, 0.15f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.12f);
         Mat("Wall", Palette.Wall, 0.1f);
 
-        Mat("Star", Palette.Star, 0.6f, 0f, 0.35f);
-        Mat("BurstOuter", Palette.BurstOuter, 0f, 0f, 1.0f);
-        Mat("BurstInner", Palette.BurstInner, 0f, 0f, 1.25f);
+        Mat("Star", Color.white, 0.55f, shader: "Universal Render Pipeline/Particles/Lit");
+        Mat("BurstOuter", Palette.BurstOuter, 0f, 0f, 0.5f);
+        Mat("BurstInner", Palette.BurstInner, 0f, 0f, 0.35f);
         Mat("Smoke", Palette.EyeWhite, 0.2f, 0f, 0.28f);
 
         // Küchentisch
         Mat("TableWood", Palette.TableWood, 0.55f, texture: "Grain", repeat: 0.3f);
-        Mat("Cloth", Color.white, 0.15f, texture: "Checker", repeat: 1f / 5.2f);
-        Mat("KitchenFloor", Palette.KitchenFloor, 0.6f, texture: "Tiles", repeat: 1f / 14f);
+        Plush("Cloth", Palette.ClothTeal, 0.065f, 30f, 4, patches: 0.08f);
+        Materials["Cloth"].SetColor("_SecondColor", Palette.ClothCream);
+        Materials["Cloth"].SetFloat("_Checker", 3.25f);
+        Mat("KitchenFloor", Palette.PlankTint, 0.5f, texture: "Planks", repeat: 1f / 30f);
         Mat("KitchenWall", Palette.KitchenWall, 0.1f);
         Mat("Plate", Palette.Porcelain, 0.88f);
         Mat("Pancake", Palette.Pancake, 0.3f);
@@ -172,11 +198,11 @@ public static class BuildScene
         Mat("BathFloor", Color.white, 0.75f, texture: "TilesLight", repeat: 1f / 12f);
         Mat("BathWall", Color.white, 0.8f, texture: "TilesLight", repeat: 1f / 12f);
         Mat("Hole", Palette.Hole, 0.1f);
-        Mat("Foam", Palette.Foam, 0.5f, 0f, 0.12f);
+        Plush("Foam", Palette.Foam, 0.13f, 30f, 10, shade: 0.14f, variation: 0.04f);
         Mat("SoapPink", Palette.SoapPink, 0.88f);
         Mat("SoapPurple", Palette.SoapPurple, 0.88f);
-        Mat("Sponge", Palette.Sponge, 0.08f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.6f);
-        Mat("Scrub", Palette.Scrub, 0.08f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.9f);
+        Plush("Sponge", Palette.Sponge, 0.1f, 18f, 8);
+        Plush("Scrub", Palette.Scrub, 0.16f, 22f, 10);
         Mat("Water", Palette.Water, 0.97f);
         MakeTransparent(Materials["Water"], 0.86f);
         Mat("WaterDust", Palette.WaterDust, 0.9f, 0f, 0.2f);
@@ -190,10 +216,10 @@ public static class BuildScene
         Mat("SandWood", Palette.SandWood, 0.4f, texture: "Grain", repeat: 0.35f);
         Mat("Coral", Palette.Coral, 0.7f);
         Mat("BucketBlue", Palette.BucketBlue, 0.75f);
-        Mat("Grass", Palette.Grass, 0.05f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.2f);
+        Plush("Grass", Palette.Grass, 0.75f, 5.5f, 14, patches: 0.2f, lean: 0.5f);
         Mat("Blade", Palette.Blade, 0.2f);
         Materials["Blade"].SetFloat("_Cull", (float)CullMode.Off);
-        Mat("Hedge", Palette.Hedge, 0.05f, texture: "Fuzz", bumps: "FuzzNormal", repeat: 0.15f);
+        Plush("Hedge", Palette.Hedge, 1.1f, 2.6f, 10, patches: 0.2f);
         Mat("Petal", Palette.Porcelain, 0.4f);
         Mat("PetalPink", Palette.SoapPink, 0.4f);
         Mat("Sky", Palette.Sky, 0f, 0f, 0.45f);
@@ -227,11 +253,12 @@ public static class BuildScene
         var settings = new SerializedObject(importer);
         SerializedProperty bakeHull = settings.FindProperty("m_PreBakeConvexCollisionMesh") ?? settings.FindProperty("preBakeConvexCollisionMesh");
         bool needsHull = file == "CarHull";   // Kollisionsform des Autos
-        if (!importer.bakeAxisConversion && !importer.importAnimation && bakeHull.boolValue == needsHull) return;
+        if (!importer.bakeAxisConversion && !importer.importAnimation && bakeHull.boolValue == needsHull && importer.isReadable) return;
         bakeHull.boolValue = needsHull;
         settings.ApplyModifiedPropertiesWithoutUndo();
         importer.bakeAxisConversion = false;
         importer.importAnimation = false;
+        importer.isReadable = true;     // Fluff.cs liest die Punkte beim Start
         importer.animationType = ModelImporterAnimationType.None;
         importer.importCameras = importer.importLights = importer.importBlendShapes = false;
         importer.SaveAndReimport();
@@ -255,7 +282,19 @@ public static class BuildScene
         go.AddComponent<MeshFilter>().sharedMesh = ModelMesh(file, part);
         go.AddComponent<MeshRenderer>().sharedMaterials =
             System.Array.ConvertAll(source.GetComponent<MeshRenderer>().sharedMaterials, m => Materials[m.name]);
+        GrowFluff(go);
         return go;
+    }
+
+    /// Teile mit Fellmaterial bekommen ihre Schalen beim Spielstart.
+    static void GrowFluff(GameObject go)
+    {
+        foreach (Material material in go.GetComponent<MeshRenderer>().sharedMaterials)
+            if (Shells.TryGetValue(material.name, out int shells))
+            {
+                SetInt(go.AddComponent<Fluff>(), "shells", shells);
+                return;
+            }
     }
 
     static Mesh ModelMesh(string file, string part) =>
@@ -272,8 +311,28 @@ public static class BuildScene
             });
     }
 
+    /// Material mit echtem Fell. shells: Schalen, siehe Fluff.cs.
+    static void Plush(string name, Color color, float length, float density, int shells, float patches = 0f, float lean = 1f, float shade = 0.5f, float variation = 0.16f)
+    {
+        string path = $"{Root}/Materials/{name}.mat";
+        Shader fluff = Shader.Find(Fluff.ShaderName);
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null) AssetDatabase.CreateAsset(material = new Material(fluff), path);
+        else if (material.shader != fluff) material.shader = fluff;
+        material.SetColor("_BaseColor", color);
+        material.SetFloat("_Length", length);
+        material.SetFloat("_Density", density);
+        material.SetFloat("_Patches", patches);
+        material.SetFloat("_RootShade", shade);
+        material.SetFloat("_Variation", variation);
+        material.SetVector("_Comb", new Vector4(0f, -0.55f, -0.25f) * lean);
+        EditorUtility.SetDirty(material);
+        Materials[name] = material;
+        Shells[name] = shells;
+    }
+
     /// repeat: so oft wiederholt sich das Bild je Meter.
-    static void Mat(string name, Color color, float smoothness, float metallic = 0f, float glow = 0f, string texture = null, string bumps = null, float repeat = 1f)
+    static void Mat(string name, Color color, float smoothness, float metallic = 0f, float glow = 0f, string texture = null, string bumps = null, float repeat = 1f, string shader = null)
     {
         string path = $"{Root}/Materials/{name}.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -282,6 +341,7 @@ public static class BuildScene
             material = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial.shader);
             AssetDatabase.CreateAsset(material, path);
         }
+        if (shader != null) material.shader = Shader.Find(shader);
         material.SetColor("_BaseColor", color);
         material.SetFloat("_Smoothness", smoothness);
         material.SetFloat("_Metallic", metallic);
@@ -387,11 +447,11 @@ public static class BuildScene
         Transform bodyRoot = Child(visual, "Body", Vector3.zero);
         Model("Car", "Scooter_Body", bodyRoot, Vector3.zero);
         GameObject ring = Model("Car", "Scooter_Ring", visual, Vector3.zero);
-        GameObject key = Model("Car", "Scooter_Key", bodyRoot, new Vector3(0f, 0.95f, -1.2f));
+        GameObject key = Model("Car", "Scooter_Key", bodyRoot, new Vector3(0f, 0.98f, -1.2f));
         GameObject neck = Model("Car", "Spring", bodyRoot, new Vector3(0f, 1.3f, -0.24f));
         Transform head = Child(bodyRoot, "Head", new Vector3(0f, 1.6f, -0.24f));
         var lids = new Object[2];
-        for (int i = 0; i < 2; i++) lids[i] = Model("Car", "Scooter_Lid", bodyRoot, new Vector3(i == 0 ? -0.475f : 0.475f, 0.79f, 1.05f)).transform;
+        for (int i = 0; i < 2; i++) lids[i] = Model("Car", "Scooter_Lid", bodyRoot, new Vector3(i == 0 ? -0.5f : 0.5f, 0.86f, 1.05f)).transform;
         var carVisual = car.AddComponent<CarVisual>();
         Set(carVisual, "car", controller);
         Set(carVisual, "bodyRoot", bodyRoot);
@@ -405,7 +465,7 @@ public static class BuildScene
         ParticleSystem smoke = BuildSmoke("Skid Smoke", 0.4f, 0.95f), exhaust = BuildSmoke("Exhaust", 0.22f, 0.45f);
         smoke.transform.SetParent(visual, false);
         exhaust.transform.SetParent(visual, false);
-        exhaust.transform.localPosition = new Vector3(0f, 0.68f, -1.75f);
+        exhaust.transform.localPosition = new Vector3(0f, 0.95f, -1.6f);
         Set(skid, "car", controller);
         Set(skid, "smoke", smoke);
         Set(skid, "exhaust", exhaust);
@@ -415,7 +475,7 @@ public static class BuildScene
         var flames = new Object[2];
         for (int i = 0; i < 2; i++)
         {
-            GameObject flame = Model("Boost", "Flame", bodyRoot, new Vector3(i == 0 ? -0.32f : 0.32f, 0.66f, -1.72f));
+            GameObject flame = Model("Boost", "Flame", bodyRoot, new Vector3(i == 0 ? -0.4f : 0.4f, 0.88f, -1.6f));
             flame.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             flames[i] = flame.transform;
         }
@@ -433,7 +493,7 @@ public static class BuildScene
         var beams = new Object[2];
         for (int i = 0; i < 2; i++)
         {
-            var beam = Child(bodyRoot, "Headlight " + (i + 1), new Vector3(i == 0 ? -0.475f : 0.475f, 0.95f, 1.35f)).gameObject.AddComponent<Light>();
+            var beam = Child(bodyRoot, "Headlight " + (i + 1), new Vector3(i == 0 ? -0.5f : 0.5f, 0.98f, 1.35f)).gameObject.AddComponent<Light>();
             beam.transform.localRotation = Quaternion.Euler(9f, i == 0 ? -5f : 5f, 0f);
             beam.type = LightType.Spot;
             beam.color = Palette.Lamp;
@@ -578,7 +638,8 @@ public static class BuildScene
         Set(sounds, "maps", maps);
         Set(sounds, "keys", keys);
         OnlineSession online = BuildOnline(match, input, cars);
-        BuildMenu(match, input, sounds, online);
+        BuildMenu(match, input, sounds, online, BuildStage(view.GetComponent<Camera>(), maps));
+        foreach (Fan fan in Object.FindObjectsByType<Fan>(FindObjectsInactive.Include)) Set(fan, "match", match);
 
         SkidMarks marks = BuildSkidMarks();
         Set(maps, "marks", marks);
@@ -648,11 +709,7 @@ public static class BuildScene
         main.gravityModifier = 0.45f;
         main.maxParticles = 800;
 
-        Color[] colors = { Palette.PlayerOne, Palette.PlayerTwo, Palette.ToyYellow, Palette.ToyGreen, Palette.Cream };
-        var gradient = new Gradient { mode = GradientMode.Fixed };
-        gradient.SetKeys(System.Array.ConvertAll(colors, c => new GradientColorKey(c, (System.Array.IndexOf(colors, c) + 1f) / colors.Length)),
-            new[] { new GradientAlphaKey(1f, 0f) });
-        main.startColor = new ParticleSystem.MinMaxGradient(gradient) { mode = ParticleSystemGradientMode.RandomColor };
+        main.startColor = RandomColor(Palette.PlayerOne, Palette.PlayerTwo, Palette.ToyYellow, Palette.ToyGreen, Palette.Cream);
 
         Burst(particles, 260, ParticleSystemShapeType.Cone, 48f, 0.5f);
         ParticleSystem.LimitVelocityOverLifetimeModule drag = particles.limitVelocityOverLifetime;
@@ -667,6 +724,14 @@ public static class BuildScene
         spin.x = spin.y = spin.z = new ParticleSystem.MinMaxCurve(-7f, 7f);
         ShrinkAtEnd(particles, 0.75f);
         return particles;
+    }
+
+    static ParticleSystem.MinMaxGradient RandomColor(params Color[] colors)
+    {
+        var gradient = new Gradient { mode = GradientMode.Fixed };
+        gradient.SetKeys(System.Array.ConvertAll(colors, c => new GradientColorKey(c, (System.Array.IndexOf(colors, c) + 1f) / colors.Length)),
+            new[] { new GradientAlphaKey(1f, 0f) });
+        return new ParticleSystem.MinMaxGradient(gradient) { mode = ParticleSystemGradientMode.RandomColor };
     }
 
     /// Weiße Kugeln wie Watte, die aufgehen und wieder verschwinden.
@@ -698,6 +763,7 @@ public static class BuildScene
         main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
         main.gravityModifier = 0.8f;
         main.maxParticles = 160;
+        if (model != "Screw") main.startColor = RandomColor(Palette.Star, Palette.StarRed, Palette.StarCream);
         ParticleSystem.EmissionModule emission = particles.emission;
         emission.enabled = false;
         ParticleSystem.RotationOverLifetimeModule spin = particles.rotationOverLifetime;
@@ -853,7 +919,7 @@ public static class BuildScene
         return online;
     }
 
-    static void BuildMenu(RoundManager match, PlayerInputHub input, GameSounds sounds, OnlineSession online)
+    static void BuildMenu(RoundManager match, PlayerInputHub input, GameSounds sounds, OnlineSession online, MenuStage stage)
     {
         var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(Root + "/UI/PanelSettings.asset");
         var menu = NewScreen("Menu", "Menu", panel, 10).AddComponent<GameMenu>();
@@ -861,6 +927,122 @@ public static class BuildScene
         Set(menu, "input", input);
         Set(menu, "sounds", sounds);
         Set(menu, "online", online);
+        Set(menu, "stage", stage);
+    }
+
+    /// Orange Bühne mit allen vier Figuren für das Hauptmenü, weit unter den Spielfeldern.
+    static MenuStage BuildStage(Camera gameView, Maps maps)
+    {
+        var stage = new GameObject("Menu Stage").AddComponent<MenuStage>();
+        stage.transform.position = new Vector3(0f, -300f, 0f);
+        Transform set = Child(stage.transform, "Set", Vector3.zero);
+        Model("Arena", "Backdrop", set, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        BuildShowCar(set, true, new Vector3(-5.0f, 0f, 0.4f), 148f, 0f);
+        BuildShowCar(set, false, new Vector3(5.0f, 0f, 0.4f), 212f, 2.6f);
+        PlaceFan(set, "Duck", new Vector3(-7.5f, 0f, 4.6f), 158f, 1.25f);
+        PlaceFan(set, "Frog", new Vector3(7.5f, 0f, 4.6f), 202f, 1.25f);
+
+        ParticleSystem confetti = NewParticles("Falling Confetti", "Confetti", PrimitiveMesh(PrimitiveType.Quad));
+        confetti.transform.SetParent(set, false);
+        confetti.transform.localPosition = new Vector3(0f, 9f, 3f);
+        confetti.transform.localRotation = Quaternion.identity;
+        ParticleSystem.MainModule main = confetti.main;
+        main.loop = main.playOnAwake = main.prewarm = true;
+        main.startLifetime = 9f;
+        main.startSpeed = 0f;
+        main.startSize3D = true;
+        main.startSizeX = new ParticleSystem.MinMaxCurve(0.10f, 0.17f);
+        main.startSizeY = new ParticleSystem.MinMaxCurve(0.15f, 0.26f);
+        main.startSizeZ = 1f;
+        main.startRotation3D = true;
+        main.startRotationX = main.startRotationY = main.startRotationZ = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.startColor = RandomColor(Palette.PlayerOne, Palette.PlayerTwo, Palette.ToyYellow, Palette.ToyGreen, Palette.Cream, Palette.SoapPink);
+        ParticleSystem.EmissionModule emission = confetti.emission;
+        emission.rateOverTime = 9f;
+        ParticleSystem.ShapeModule shape = confetti.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = new Vector3(24f, 0.5f, 10f);
+        ParticleSystem.VelocityOverLifetimeModule fall = confetti.velocityOverLifetime;
+        fall.enabled = true;
+        fall.x = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+        fall.y = new ParticleSystem.MinMaxCurve(-1.5f, -1.0f);
+        fall.z = new ParticleSystem.MinMaxCurve(-0.1f, 0.1f);
+        ParticleSystem.RotationOverLifetimeModule spin = confetti.rotationOverLifetime;
+        spin.enabled = spin.separateAxes = true;
+        spin.x = spin.y = spin.z = new ParticleSystem.MinMaxCurve(-2.5f, 2.5f);
+
+        var view = Child(stage.transform, "Stage Camera", new Vector3(0f, 3.4f, -16f)).gameObject.AddComponent<Camera>();
+        view.transform.localRotation = Quaternion.LookRotation(new Vector3(0f, 2.0f, 0f) - view.transform.localPosition);
+        view.fieldOfView = 29f;
+        view.farClipPlane = 120f;
+        view.clearFlags = CameraClearFlags.SolidColor;
+        view.backgroundColor = Palette.Studio;
+        view.enabled = false;
+        var data = view.gameObject.AddComponent<UniversalAdditionalCameraData>();
+        data.renderPostProcessing = true;
+        data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+
+        Set(stage, "stageView", view);
+        Set(stage, "gameView", gameView);
+        Set(stage, "set", set.gameObject);
+        Set(stage, "maps", maps);
+        MapLook look = NewLook("Smoke", Palette.SkidOnRug);
+        look.sunAngles = new Vector2(48f, -28f);
+        look.background = Palette.Studio;
+        typeof(MenuStage).GetField("look", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(stage, look);
+        EditorUtility.SetDirty(stage);
+        set.gameObject.SetActive(false);
+        return stage;
+    }
+
+    /// Scooter ohne Fahrlogik, nur zum Anschauen.
+    static void BuildShowCar(Transform parent, bool bull, Vector3 position, float turn, float offset)
+    {
+        Transform root = Child(parent, bull ? "Show Boller" : "Show Frieda", position);
+        root.localRotation = Quaternion.Euler(0f, turn, 0f);
+        root.localScale = Vector3.one * 1.12f;
+        Transform body = Child(root, "Body", Vector3.zero);
+        Model("Car", "Scooter_Body", body, Vector3.zero);
+        GameObject ring = Model("Car", "Scooter_Ring", root, Vector3.zero);
+        GameObject key = Model("Car", "Scooter_Key", body, new Vector3(0f, 0.98f, -1.2f));
+        for (int i = 0; i < 2; i++)
+            Model("Car", "Scooter_Lid", body, new Vector3(i == 0 ? -0.5f : 0.5f, 0.86f, 1.05f)).transform.localRotation = Quaternion.Euler(-14f, 0f, i == 0 ? -8f : 8f);
+        Transform head = Child(body, "Head", new Vector3(0f, 1.5f, -0.24f));
+        if (!bull) Repaint(root.gameObject, ("PlayerOne", "PlayerTwo"), ("Stripe", "PlayerTwo"));
+        var show = root.gameObject.AddComponent<ShowCar>();
+        Set(show, "driver", SeatDriver(body, bull));
+        Set(show, "body", body);
+        Set(show, "ring", ring.transform);
+        Set(show, "head", head);
+        Set(show, "key", key.transform);
+        SetFloat(show, "offset", offset);
+    }
+
+    /// Frosch oder Ente als Zuschauer. Reine Kulisse ohne Kollision.
+    static void PlaceFan(Transform parent, string who, Vector3 position, float turn, float size)
+    {
+        Transform root = Child(parent, "Fan " + who, position);
+        root.gameObject.layer = 0;
+        root.localRotation = Quaternion.Euler(0f, turn, 0f);
+        root.localScale = Vector3.one * size;
+        GameObject look = Model("Fans", who, root, Vector3.zero);
+        var fan = root.gameObject.AddComponent<Fan>();
+        var arms = new Object[2];
+        for (int i = 0; i < 2; i++)
+            arms[i] = Model("Fans", who + "_Arm", look.transform, new Vector3((i == 0 ? -1f : 1f) * (who == "Frog" ? 0.36f : 0.40f), 0.82f, 0f)).transform;
+        Set(fan, "look", look.transform);
+        Set(fan, "arms", arms);
+        SetFloat(fan, "tempo", who == "Frog" ? 0.85f : 1.1f);
+    }
+
+    /// Beide Fans hinten am Spielfeldrand, Blick zur Mitte.
+    static void PlaceFans(ArenaMap map, float x, float height, float z)
+    {
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            PlaceFan(map.transform, i == 0 ? "Frog" : "Duck", new Vector3(side * x, height, z), 180f + side * 18f, 2f);
+        }
     }
 
     static GameObject NewScreen(string name, string layout, PanelSettings panel, int order)
@@ -1101,6 +1283,13 @@ public static class BuildScene
         return bumper;
     }
 
+    static GameObject MovedModel(string file, string part, Transform parent, Vector3 position, float turn)
+    {
+        GameObject look = Model(file, part, parent, position);
+        look.transform.localRotation = Quaternion.Euler(0f, turn, 0f);
+        return look;
+    }
+
     static void AddHull(GameObject owner, Mesh mesh)
     {
         var hull = owner.AddComponent<MeshCollider>();
@@ -1239,12 +1428,6 @@ public static class BuildScene
         mood.priority = 0.5f;
         mood.sharedProfile = LoadOrCreateProfile(profileName, profile =>
         {
-            if (profileName == "DayLook")
-            {
-                // Ohne Tonemapping bleiben Weiß und kräftige Farben so sauber wie auf den Vorlagen.
-                Add<Tonemapping>(profile, t => t.mode.Override(TonemappingMode.None));
-                return;
-            }
             Add<Bloom>(profile, b => { b.intensity.Override(1.2f); b.threshold.Override(0.95f); });
             Add<Vignette>(profile, v => v.intensity.Override(0.34f));
         });
@@ -1264,7 +1447,7 @@ public static class BuildScene
         ArenaMap map = NewMap("Playroom", "Spielzimmer", "Drei Ringtürme, viel Teppich, keine Ausreden.", new ArenaOutline(ArenaRadius, ArenaRadius, ArenaRadius), out Transform items,
             new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f));
         map.look = NewLook("Smoke", Palette.SkidOnRug);
-        Spread(Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -0.012f, 0f)));
+        Spread(Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -RugPile, 0f)));
         for (int i = 0; i < 3; i++)
         {
             Transform item = Item(items, "Stacker " + (i + 1), Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0f, 6.5f));
@@ -1277,6 +1460,7 @@ public static class BuildScene
         BuildKeys(items, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -12.2f), new Vector3(0f, 0f, 12.2f));
         BuildRing(map, 1.68f, 0.85f, false, 7f, (root, i) => NewBlock(root, Vector3.zero, 0f, BlockColors[(i * 2 + i / 5) % BlockColors.Length]));
         BuildRoom(map.transform);
+        PlaceFans(map, 10.6f, 0f, 20.3f);
         return Finish(map, items);
     }
 
@@ -1289,12 +1473,11 @@ public static class BuildScene
         map.look = NewLook("Smoke", Palette.SkidOnRug);
         map.look.sunAngles = new Vector2(50f, -35f);
         map.look.sunColor = Palette.KitchenSun;
-        map.look.sunIntensity = 0.95f;
-        map.look.fillIntensity = 0.12f;
+        map.look.sunIntensity = 1.5f;
+        map.look.fillIntensity = 0.35f;
         map.look.ambientTop = Palette.KitchenTop;
         map.look.ambientMiddle = Palette.KitchenMiddle;
         map.look.ambientGround = Palette.KitchenGround;
-        BuildMood(map, "DayLook");
         map.look.background = Palette.KitchenWall;
 
         Transform top = Child(map.transform, "Table Top", Vector3.zero);
@@ -1305,6 +1488,11 @@ public static class BuildScene
         floor.gameObject.layer = GroundLayer;
         floor.gameObject.AddComponent<BoxCollider>().size = new Vector3(160f, 2f, 160f);
         Surround(map, "KitchenFloor", "KitchenWall", 60f, -16f, 70f);
+        // Zwei Bücherstapel als Tribüne
+        for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < 7; i++)
+                Repaint(MovedModel("Arena", "Book", map.transform, new Vector3(side * 12.5f, -16f + 1.9f * i, 23.4f), side * 8f + 9f * Mathf.Sin(i * 2.4f + side)), ("ToyGreen", BlockColors[(i * 2 + side + 1) % BlockColors.Length]));
+        PlaceFans(map, 12.5f, -2.7f, 21.4f);
 
         Obstacle(items, "Kitchen", "Pancakes", Vector3.zero, 0f, new Vector3(8.6f, 1.6f, 8.6f), true, 9f, Sfx.Boing);
         Bumper toaster = Obstacle(items, "Kitchen", "Toaster", new Vector3(-10.5f, 0f, 9.6f), -14f, new Vector3(8.6f, 5f, 4.6f), false, 10f, Sfx.Toast);
@@ -1333,9 +1521,8 @@ public static class BuildScene
         map.shrinksObstacles = true;
         map.look = NewLook("WaterDust", Palette.SkidOnWater);
         map.look.sunColor = Palette.BathSun;
-        map.look.sunIntensity = 0.8f;
-        map.look.fillIntensity = 0.1f;
-        BuildMood(map, "DayLook");
+        map.look.sunIntensity = 0.88f;
+        map.look.fillIntensity = 0.3f;
         map.look.ambientTop = Palette.BathTop;
         map.look.ambientMiddle = Palette.BathMiddle;
         map.look.ambientGround = Palette.BathGround;
@@ -1343,6 +1530,7 @@ public static class BuildScene
 
         Spread(Model("Bath", "Tub", FlatGround(map), Vector3.zero));
         Surround(map, "BathFloor", "BathWall", 46f, -7f, 50f);
+        PlaceFans(map, 13f, 4.7f, 21.2f);
         Decoration(map.transform, "Bath", "Faucet", new Vector3(0f, 4.7f, 18.2f), Quaternion.identity, 1f, ("Chrome", "Steel"));
 
         Transform drain = Item(items, "Drain", Vector3.zero);
@@ -1378,9 +1566,8 @@ public static class BuildScene
         map.look = NewLook("SandDust", Palette.SkidOnSand, "Sand");
         map.look.alwaysLeavesTracks = true;
         map.look.trackLifetime = 18f;
-        map.look.sunIntensity = 1f;
-        map.look.fillIntensity = 0.1f;
-        BuildMood(map, "DayLook");
+        map.look.sunIntensity = 1.45f;
+        map.look.fillIntensity = 0.3f;
         map.look.sunAngles = new Vector2(48f, -40f);
         map.look.ambientTop = Palette.GardenTop;
         map.look.ambientMiddle = Palette.GardenMiddle;
@@ -1392,7 +1579,15 @@ public static class BuildScene
         Spread(Model("Sandbox", "Ruts", ground, Vector3.zero)).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         Spread(Model("Sandbox", "Frame", map.transform, Vector3.zero));
         Spread(Model("Sandbox", "Lawn", map.transform, Vector3.zero));
-        Surround(map, "Grass", "Sky", 60f, -0.25f, 60f);
+        Surround(map, "SandWood", "Sky", 60f, -0.3f, 60f);
+        // Plüschrasen rund um den Kasten, damit keine Halme durch den Sand stechen.
+        const float inX = 22.7f * Roomy, inZ = 16.2f * Roomy, outside = 60f * Roomy;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Panel(map.transform, "GrassLong", new Vector3(0f, -0.25f, side * (inZ + outside) / 2f), Quaternion.Euler(90f, 0f, 0f), new Vector2(outside * 2f, outside - inZ), "Grass");
+            Panel(map.transform, "GrassShort", new Vector3(side * (inX + outside) / 2f, -0.25f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(outside - inX, inZ * 2f), "Grass");
+        }
+        PlaceFans(map, 11f, 1.7f, 19.3f);
         for (int i = 0; i < 4; i++)
         {
             Quaternion turn = Quaternion.Euler(0f, 90f * i, 0f);
@@ -1428,10 +1623,10 @@ public static class BuildScene
         map.look = NewLook("NightDust", Palette.SkidOnMat);
         map.look.headlights = true;
         map.look.sunColor = Palette.Moon;
-        map.look.sunIntensity = 0.75f;
+        map.look.sunIntensity = 1.05f;
         map.look.sunAngles = new Vector2(46f, 32f);
         map.look.fillColor = Palette.Moon;
-        map.look.fillIntensity = 0.25f;
+        map.look.fillIntensity = 0.42f;
         map.look.ambientTop = Palette.NightTop;
         map.look.ambientMiddle = Palette.NightMiddle;
         map.look.ambientGround = Palette.NightGround;
@@ -1440,6 +1635,7 @@ public static class BuildScene
 
         Spread(Model("Desk", "Mat", FlatGround(map), Vector3.zero));
         Surround(map, "Desk", "NightWall", 56f, -0.35f, 50f);
+        PlaceFans(map, 11.5f, -0.35f, 20.8f);
         Decoration(map.transform, "Desk", "Keyboard", new Vector3(-3f, -0.35f, 22.5f), Quaternion.Euler(0f, 3f, 0f));
         Decoration(map.transform, "Desk", "Lamp", new Vector3(-26f, -0.35f, 9f), Quaternion.identity, Roomy);
         Decoration(map.transform, "Arena", "Pencil", new Vector3(20f, -0.35f, 20f), Quaternion.Euler(0f, 105f, 0f), 1f, ("ToyRed", "ToyYellow"));
@@ -1495,7 +1691,7 @@ public static class BuildScene
     static void BuildRoom(Transform map)
     {
         const float half = 46f * Roomy, height = 34f;
-        Transform room = Child(map, "Room", Vector3.zero);
+        Transform room = Child(map, "Room", new Vector3(0f, -RugPile, 0f));
         GameObject planks = Panel(room, "Planks", new Vector3(0f, -0.02f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(half * 2f, half * 2f), "Planks");
         planks.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         for (int i = 0; i < 4; i++)
@@ -1505,6 +1701,12 @@ public static class BuildScene
             Prop("Sofa", room, turn * new Vector3(0f, 0f, 31f), turn, 1f);
         }
 
+        Prop("Carton", room, new Vector3(6.6f, 0f, 23.4f), Quaternion.Euler(0f, 168f, 0f), 1f);
+        foreach ((float angle, float radius, float size) in new[] { (-62f, 22.4f, 0.95f), (-118f, 22.8f, 0.8f), (66f, 22.4f, 0.9f), (123f, 22.6f, 1f), (-9f, 22.6f, 0.8f), (160f, 22.6f, 0.9f) })
+        {
+            GameObject cotton = MovedModel("Arena", "Cotton", room, Quaternion.Euler(0f, angle, 0f) * new Vector3(0f, 0f, radius) + Vector3.up * RugPile, angle * 3f);
+            cotton.transform.localScale = Vector3.one * size;
+        }
         Prop("Book", room, new Vector3(-17.5f, 0f, 17.5f), Quaternion.Euler(0f, 24f, 0f), 1f, ("ToyGreen", "ToyPurple"));
         Prop("Book", room, new Vector3(-17f, 1.9f, 17.8f), Quaternion.Euler(0f, 47f, 0f), 0.92f);
         Prop("Book", room, new Vector3(22.5f, 0f, -9f), Quaternion.Euler(0f, 74f, 0f), 0.9f, ("ToyGreen", "ToyRed"));
@@ -1553,6 +1755,7 @@ public static class BuildScene
         panel.transform.SetLocalPositionAndRotation(position, turn);
         panel.AddComponent<MeshFilter>().sharedMesh = mesh;
         panel.AddComponent<MeshRenderer>().sharedMaterial = Materials[material];
+        GrowFluff(panel);
         return panel;
     }
 
@@ -1561,9 +1764,33 @@ public static class BuildScene
         var car = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         car.name = name;
         car.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
-        Model("Car", number == 1 ? "Head_Bull" : "Head_Penguin", car.transform.Find("Visual/Body/Head"), Vector3.zero);
-        if (number == 2) Repaint(car, ("PlayerOne", "PlayerTwo"), ("Fur", "EyeWhite"), ("Paw", "Penguin"));
+        if (number == 2) Repaint(car, ("PlayerOne", "PlayerTwo"), ("Stripe", "PlayerTwo"));
+        Set(car.GetComponent<CarVisual>(), "driver", SeatDriver(car.transform.Find("Visual/Body"), number == 1));
         return car;
+    }
+
+    /// Setzt die Plüschfigur in den Scooter. Boller lenkt mit links und reckt die Faust, Frieda wedelt mit beiden Flügeln.
+    static Driver SeatDriver(Transform body, bool bull)
+    {
+        string who = bull ? "Bull" : "Penguin";
+        Transform head = body.Find("Head");
+        var driver = Model("Drivers", who + "_Body", body, Vector3.zero).AddComponent<Driver>();
+        Model("Drivers", who + "_Head", head, Vector3.zero);
+        var arms = new Object[2];
+        var lids = new Object[2];
+        Vector3 eye = bull ? new Vector3(0.205f, 0.735f, 0.345f) : new Vector3(0.2f, 0.69f, 0.335f);
+        for (int i = 0; i < 2; i++)
+        {
+            float side = i == 0 ? -1f : 1f;
+            arms[i] = Model("Drivers", who + "_Arm", body, new Vector3(side * 0.31f, 1.32f, -0.2f)).transform;
+            lids[i] = Model("Drivers", who + "_Lid", head, new Vector3(side * eye.x, eye.y, eye.z)).transform;
+        }
+        Set(driver, "arms", arms);
+        Set(driver, "lids", lids);
+        SetArray(driver, "restPose", bull ? new Vector3(82f, 24f, 0f) : new Vector3(-6f, 0f, 38f), bull ? new Vector3(6f, 0f, -34f) : new Vector3(-6f, 0f, -44f));
+        SetArray(driver, "wave", bull ? 3f : 16f, bull ? 9f : 16f);
+        SetArray(driver, "lidRest", bull ? -14f : -80f, bull ? -34f : -80f);
+        return driver;
     }
 
     static PartyCamera BuildCamera(Transform one, Transform two)
@@ -1605,13 +1832,27 @@ public static class BuildScene
         return party;
     }
 
-    static VolumeProfile LoadOrCreateLook() => LoadOrCreateProfile("GameLook", profile =>
+    /// Ohne Tonemapping: Das staucht helles Rot, dadurch wird Orange gelb und Weiß grau.
+    static VolumeProfile LoadOrCreateLook()
     {
-        Add<Tonemapping>(profile, t => t.mode.Override(TonemappingMode.Neutral));
-        Add<Bloom>(profile, b => { b.intensity.Override(0.7f); b.threshold.Override(1.05f); });
-        Add<Vignette>(profile, v => v.intensity.Override(0.18f));
-        Add<ColorAdjustments>(profile, c => { c.saturation.Override(12f); c.contrast.Override(8f); });
-    });
+        VolumeProfile look = LoadOrCreateProfile("GameLook", _ => { });
+        Tune<Tonemapping>(look, t => t.mode.Override(TonemappingMode.None));
+        Tune<Bloom>(look, b => { b.intensity.Override(0.6f); b.threshold.Override(1.0f); });
+        Tune<Vignette>(look, v => v.intensity.Override(0.18f));
+        Tune<ColorAdjustments>(look, c => { c.postExposure.Override(-0.35f); c.saturation.Override(2f); c.contrast.Override(6f); });
+        Tune<WhiteBalance>(look, w => { w.temperature.Override(3f); w.tint.Override(7f); });
+        return look;
+    }
+
+    static void Tune<T>(VolumeProfile profile, System.Action<T> setup) where T : VolumeComponent
+    {
+        if (!profile.TryGet(out T component)) Add(profile, setup);
+        else
+        {
+            setup(component);
+            EditorUtility.SetDirty(component);
+        }
+    }
 
     static VolumeProfile LoadOrCreateCloseUpLook() => LoadOrCreateProfile("CloseUpLook", profile =>
         Add<DepthOfField>(profile, d =>
@@ -1685,6 +1926,24 @@ public static class BuildScene
     {
         var so = new SerializedObject(target);
         so.FindProperty(field).floatValue = value;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    static void SetArray(Object target, string field, params float[] values)
+    {
+        var so = new SerializedObject(target);
+        SerializedProperty property = so.FindProperty(field);
+        property.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).floatValue = values[i];
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    static void SetArray(Object target, string field, params Vector3[] values)
+    {
+        var so = new SerializedObject(target);
+        SerializedProperty property = so.FindProperty(field);
+        property.arraySize = values.Length;
+        for (int i = 0; i < values.Length; i++) property.GetArrayElementAtIndex(i).vector3Value = values[i];
         so.ApplyModifiedPropertiesWithoutUndo();
     }
 

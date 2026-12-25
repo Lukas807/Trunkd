@@ -12,7 +12,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.getcwd(), "Tools"))
-from shapes import Part, around, egg, export, rounded, spun, star, torus
+from shapes import Part, around, egg, export, rounded, soft, spun, star, torus
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 RAD = math.radians
@@ -45,8 +45,9 @@ def moved(points, x, z):
 
 def table():
     p = Part("Table")
-    slab(p, 21, 15, 7, ((-0.7, -1.9), (-0.1, -1.7), (0, -1.1), (0, -0.4), (-0.12, -0.12), (-0.4, 0.0)), "TableWood")
-    p.loft([rounded(20.1, 14.1, 6.1, y, 12) for y in (-0.05, 0.02)], "Cloth")
+    slab(p, 21, 15, 7, ((-0.7, -1.9), (-0.1, -1.7), (0, -1.1), (0, -0.4), (-0.12, -0.12), (-0.4, 0.0), (-0.86, 0.0), (-0.9, -0.1)), "TableWood")
+    # Frotteedecke, ihre Schlingen wachsen in Unity bis auf Tischhöhe.
+    p.loft([rounded(20.1, 14.1, 6.1, y, 12) for y in (-0.12, -0.06)], "Cloth")
     p.tube((0, -9, 0), 3.0, 14.5, "TableWood", sides=28, top=2.2)
     p.loft(spun(((8, -16), (7.6, -15.2), (3.6, -14.4), (2.8, -13.5)), 36), "TableWood")
     return p.finish()
@@ -189,10 +190,12 @@ def sponge():
 def foam(name, seed, count, spread, big):
     p = Part(name)
     rng = random.Random(seed)
+    eggs = []
     for i in range(count):
         x, _, z = around(spread * (i / count) ** 0.6, i * 2.4)
         r = big * rng.uniform(0.6, 1.0) * (1 - 0.35 * i / count)
-        egg(p, (x * 1.25, r * 0.72, z), (r, r, r), "Foam", rings=10, sides=16)
+        eggs.append(((x * 1.25, r * 0.72, z), (r, r, r)))
+    soft(p, eggs, "Foam", voxel=0.12, smooth=3)
     return p.finish()
 
 
@@ -301,7 +304,7 @@ def lawn():
     rng = random.Random(6)
     shape = bmesh.new()
     placed = 0
-    while placed < 1500:
+    while placed < 260:
         x, z = rng.uniform(-44, 44), rng.uniform(-30, 40)
         if abs(x) < 24.5 and abs(z) < 18:
             continue

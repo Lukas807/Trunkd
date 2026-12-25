@@ -228,12 +228,17 @@ namespace Trunkd.Tests
         public float SmallestMargin = 1f;
         public int Frames;
 
+        // Nicht Camera.main: Im Hauptmenü ruht die Spielkamera.
+        Camera view;
+
+        void Awake() => view = FindAnyObjectByType<PartyCamera>().GetComponent<Camera>();
+
         void LateUpdate()
         {
             Frames++;
             foreach (CarController car in Cars)
             {
-                Vector3 p = Camera.main.WorldToViewportPoint(car.transform.position);
+                Vector3 p = view.WorldToViewportPoint(car.transform.position);
                 SmallestMargin = Mathf.Min(SmallestMargin, p.x, 1f - p.x, p.y, 1f - p.y);
             }
         }
