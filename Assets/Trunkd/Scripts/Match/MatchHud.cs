@@ -34,7 +34,7 @@ namespace Trunkd
 
         void OnReload(PanelRenderer _, VisualElement root, int version)
         {
-            Root = root;
+            Root = root.Q("hud");
             pips = new[] { root.Q("pips-one"), root.Q("pips-two") };
             intro = root.Q("intro");
             goal = root.Q<Label>("goal");
@@ -48,6 +48,7 @@ namespace Trunkd
         void Update()
         {
             if (Root == null || match.Score == null) return;
+            Root.EnableInClassList("hidden", match.Phase == RoundPhase.Menu);
             for (int player = 0; player < pips.Length; player++) ShowPips(player);
             ShowTimer();
             ShowIntro();

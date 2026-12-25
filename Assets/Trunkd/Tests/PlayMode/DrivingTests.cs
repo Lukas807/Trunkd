@@ -60,6 +60,7 @@ namespace Trunkd.Tests
         [UnityTest]
         public IEnumerator Throttle_Backwards_Reverses()
         {
+            one.ResetTo(new Vector3(0f, 0.05f, 6f), Quaternion.identity);
             one.SetInput(-1f, 0f);
             yield return Seconds(0.3f);
             Assert.Less(one.ForwardSpeed, -8f);
@@ -107,23 +108,60 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator DrivingOffTheEdge_RespawnsOnTheArena()
+        public IEnumerator NobodyEscapesTheStadium([Values(0f, 5.6f, 40f, 75f)] float angle, [Values(false, true)] bool backwards)
         {
-            one.ResetTo(new Vector3(-12f, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            // Mit Vollgas aus der Mitte gegen die Bande, dabei leicht lenken, damit das Auto auch daran entlangrutscht.
+            one.ResetTo(new Vector3(0f, 0.05f, 0f), Quaternion.Euler(0f, angle, 0f));
+            float farthest = 0f, highest = 0f;
+            for (float t = 0f; t < 4f; t += Time.fixedDeltaTime)
+            {
+                one.SetInput(backwards ? -1f : 1f, t < 1.5f ? 0f : 0.25f);
+                yield return new WaitForFixedUpdate();
+                Vector3 p = one.transform.position;
+                farthest = Mathf.Max(farthest, new Vector2(p.x, p.z).magnitude);
+                highest = Mathf.Max(highest, p.y);
+            }
+            Assert.That(farthest, Is.InRange(12f, 16f), "Soll bis zur Bande kommen, aber nicht hindurch.");
+            Assert.Less(highest, 1.5f, "Klettert an der Bande hoch.");
+            Assert.Greater(one.transform.up.y, 0.8f);
+        }
+
+        [UnityTest]
+        public IEnumerator Wall_BouncesCarBack_AndItCanDriveAway()
+        {
+            one.ResetTo(new Vector3(-6f, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
             one.SetInput(1f, 0f);
-            float time = 0f;
-            while (one.transform.position.y > -3f && time < 3f)
+            float bounce = 0f;
+            for (float t = 0f; t < 1.2f; t += Time.fixedDeltaTime)
             {
                 yield return new WaitForFixedUpdate();
-                time += Time.fixedDeltaTime;
+                bounce = Mathf.Max(bounce, one.Body.linearVelocity.x);
             }
-            Assert.Less(time, 3f, "Auto ist nicht heruntergefallen.");
-            one.SetInput(0f, 0f);
-            yield return Seconds(1.4f);
-            Assert.Less(one.transform.position.y, -3f, "Zu früh zurück.");
-            yield return Seconds(0.8f);
-            Assert.Greater(one.transform.position.y, -0.2f);
-            Assert.IsTrue(one.IsGrounded);
+            Debug.Log($"[Messung] Abprall von der Bande mit {bounce:F1} m/s");
+            Assert.That(bounce, Is.InRange(2f, 9f));
+            one.SetInput(-1f, 0f);
+            yield return Seconds(1f);
+            Assert.Greater(one.transform.position.x, -8f, "Auto hängt an der Bande fest.");
+        }
+
+        [UnityTest]
+        public IEnumerator ClosingWall_PushesParkedCarsInward()
+        {
+            var arena = Object.FindAnyObjectByType<ArenaShrinker>();
+            one.ResetTo(new Vector3(-13.6f, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            two.ResetTo(new Vector3(0f, 0.05f, -14.2f), Quaternion.Euler(0f, 90f, 0f));
+            const float duration = 40f;
+            for (float t = 0f; t < duration; t += Time.fixedDeltaTime)
+            {
+                arena.SetProgress(t / duration);
+                yield return new WaitForFixedUpdate();
+            }
+            foreach (CarController car in new[] { one, two })
+            {
+                Assert.Less(new Vector2(car.transform.position.x, car.transform.position.z).magnitude, 16f * arena.Size, car.name);
+                Assert.Greater(car.transform.up.y, 0.9f, car.name);
+                Assert.Less(car.transform.position.y, 0.5f, car.name);
+            }
         }
 
         [UnityTest]
@@ -163,7 +201,6 @@ namespace Trunkd.Tests
             Frames++;
             foreach (CarController car in Cars)
             {
-                if (car.transform.position.y < -0.5f) continue; // stürzt gerade ab
                 Vector3 p = Camera.main.WorldToViewportPoint(car.transform.position);
                 SmallestMargin = Mathf.Min(SmallestMargin, p.x, 1f - p.x, p.y, 1f - p.y);
             }

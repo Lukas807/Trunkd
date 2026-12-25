@@ -26,7 +26,7 @@ namespace Trunkd
         [Range(0.1f, 0.6f)] [SerializeField] float smallSize = 0.32f;
         [SerializeField] float closeUpDistance = 13f;
         [Tooltip("Tempo in m/s, mit dem das getroffene Auto aus der Arena fliegt (waagerecht, hoch).")]
-        [SerializeField] Vector2 launchSpeed = new Vector2(21f, 15f);
+        [SerializeField] Vector2 launchSpeed = new Vector2(24f, 21f);
 
         [Header("Verbindungen")]
         [SerializeField] PartyCamera view;

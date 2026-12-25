@@ -1,5 +1,6 @@
-// Baut Materialien, Auto-Prefab und Spielszene aus einfachen Unity-Formen.
-// Aufruf: unity command script run --file Tools/BuildScene.cs --entry BuildScene.All
+// Baut Materialien, Auto-Prefab und Spielszene aus den Modellen in Models/ (Tools/make_models.py).
+// Szene:  unity command script run --file Tools/BuildScene.cs --entry BuildScene.All
+// Windows-Version nach Builds/Windows:  ... --entry BuildScene.WindowsBuild --timeout 600
 // ACHTUNG: überschreibt Szene, Auto-Prefab und Materialien. Alles in Settings/ (Fahrwerte, Regeln, Bildlook) bleibt unangetastet.
 using System.Collections.Generic;
 using Trunkd;
@@ -18,6 +19,8 @@ public static class BuildScene
     const int GroundLayer = 6;
     const int CarLayer = 7;
     const float ArenaRadius = 16f;
+    const int BarrierSegments = 32;
+    const string BuildPath = "Builds/Windows/Trunkd.exe";
 
     static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
 
@@ -29,10 +32,23 @@ public static class BuildScene
 
         ApplyProjectSettings();
         BuildMaterials();
+        foreach (string model in new[] { "Car", "Arena", "Stadium" }) SetUpModel(model);
+        // Die Nase zeigt nach +z, Fans von Spieler 1 sitzen bei -x. Stimmt das nicht, sind die Achsen vertauscht.
+        CheckExtent("Car", "Car_Body", new Vector3(-0.78f, -0.01f, -0.73f), new Vector3(0.78f, 1.06f, 1.65f));
+        CheckExtent("Stadium", "Crowd_One_0", new Vector3(-26.7f, 0.9f, -26.7f), new Vector3(0.3f, 5.7f, 26.7f));
         GameObject carPrefab = BuildCarPrefab(LoadOrCreate<CarTuning>("CarTuning"));
         BuildGameScene(carPrefab);
         AssetDatabase.SaveAssets();
         return "OK: " + ScenePath;
+    }
+
+    public static string WindowsBuild()
+    {
+        if (EditorApplication.isPlaying) return "Abgebrochen: Play Mode läuft.";
+        UnityEditor.Build.Reporting.BuildReport report = BuildPipeline.BuildPlayer(
+            new[] { ScenePath }, BuildPath, BuildTarget.StandaloneWindows64, BuildOptions.None);
+        UnityEditor.Build.Reporting.BuildSummary summary = report.summary;
+        return $"{summary.result}: {BuildPath}, {summary.totalSize / 1048576} MB, {summary.totalErrors} Fehler, {summary.totalWarnings} Warnungen";
     }
 
     // ---------- Projekt ----------
@@ -42,6 +58,10 @@ public static class BuildScene
         PlayerSettings.productName = "Trunk'd";
         PlayerSettings.companyName = "Trunkd";
         PlayerSettings.runInBackground = false;
+        PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
+        PlayerSettings.resizableWindow = true;
+        var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Icon/Icon.png");
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
 
         Edit("ProjectSettings/TagManager.asset", so =>
         {
@@ -87,11 +107,67 @@ public static class BuildScene
         Mat("Floor", Palette.Floor, 0.1f);
         Mat("FloorRing", Palette.FloorRing, 0.1f);
         Mat("Edge", Palette.Edge, 0.1f);
-        Mat("Rock", Palette.Rock, 0f);
+        Mat("Ground", Palette.Ground, 0f);
+        Mat("StandA", Palette.StandA, 0f);
+        Mat("StandB", Palette.StandB, 0f);
+        Mat("Mast", Palette.Mast, 0.2f);
+        Mat("FanOne", Palette.FanOne, 0f);
+        Mat("FanTwo", Palette.FanTwo, 0f);
+        Mat("SkinA", Palette.SkinA, 0f);
+        Mat("SkinB", Palette.SkinB, 0f);
+        Mat("SkinC", Palette.SkinC, 0f);
         Mat("Bumper", Palette.Bumper, 0.5f);
         Mat("Tyre", Palette.Tyre, 0.1f);
         Mat("Glass", Palette.Glass, 0.8f);
         Mat("Light", Palette.Light, 0.5f);
+        Mat("Lamp", Palette.Light, 0f);
+        Material lamp = Materials["Lamp"];
+        lamp.EnableKeyword("_EMISSION");
+        lamp.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+        lamp.SetColor("_EmissionColor", Palette.Light * 1.6f);
+    }
+
+    // ---------- Modelle ----------
+
+    static string ModelPath(string file) => $"{Root}/Models/{file}.fbx";
+
+    static void SetUpModel(string file)
+    {
+        var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath(file));
+        if (!importer.bakeAxisConversion && !importer.importAnimation) return;
+        importer.bakeAxisConversion = false;
+        importer.importAnimation = false;
+        importer.animationType = ModelImporterAnimationType.None;
+        importer.importCameras = importer.importLights = importer.importBlendShapes = false;
+        importer.SaveAndReimport();
+    }
+
+    static void CheckExtent(string file, string part, Vector3 min, Vector3 max)
+    {
+        Transform source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(file)).transform.Find(part);
+        Bounds bounds = source.GetComponent<MeshFilter>().sharedMesh.bounds;
+        if ((bounds.min - min).magnitude > 1f || (bounds.max - max).magnitude > 1f)
+            throw new System.InvalidOperationException($"{part} liegt falsch: {bounds.min} bis {bounds.max}, erwartet {min} bis {max}");
+    }
+
+    /// Setzt ein Modellteil ein. Die Slots bekommen die Projektmaterialien mit dem Namen aus Blender.
+    static GameObject Model(string file, string part, Transform parent, Vector3 position)
+    {
+        Transform source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath(file)).transform.Find(part);
+        var go = new GameObject(part) { layer = parent.gameObject.layer };
+        go.transform.SetParent(parent, false);
+        go.transform.localPosition = position;
+        go.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+        go.AddComponent<MeshRenderer>().sharedMaterials =
+            System.Array.ConvertAll(source.GetComponent<MeshRenderer>().sharedMaterials, m => Materials[m.name]);
+        return go;
+    }
+
+    static void Repaint(GameObject root, string from, string to)
+    {
+        foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>())
+            renderer.sharedMaterials = System.Array.ConvertAll(renderer.sharedMaterials,
+                m => m == Materials[from] ? Materials[to] : m);
     }
 
     static void Mat(string name, Color color, float smoothness)
@@ -147,10 +223,7 @@ public static class BuildScene
         for (int i = 0; i < 4; i++)
         {
             wheels[i] = Child(visual, "Wheel" + i, new Vector3(i < 2 ? positions[i].x : Mathf.Sign(positions[i].x) * 1.16f, 0.34f, positions[i].z));
-            GameObject tyre = Shape(PrimitiveType.Cylinder, (Transform)wheels[i], "Tyre", Vector3.zero,
-                new Vector3(0.72f, 0.16f, 0.72f), "Tyre");
-            tyre.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            Shape(PrimitiveType.Cube, (Transform)wheels[i], "Hub", Vector3.zero, new Vector3(0.34f, 0.3f, 0.3f), "Edge");
+            Model("Car", "Car_Wheel", (Transform)wheels[i], Vector3.zero);
         }
         var carVisual = visual.gameObject.AddComponent<CarVisual>();
         Set(carVisual, "car", controller);
@@ -170,36 +243,14 @@ public static class BuildScene
         return prefab;
     }
 
-    /// Lokale Höhen sind um 0,3 gegenüber der Straße versetzt.
     static void BuildBody(Transform body)
     {
-        // Kurze Nase und Kabine
-        Shape(PrimitiveType.Cube, body, "Paint_Chassis", new Vector3(0f, 0.3f, 0.4f), new Vector3(1.25f, 0.5f, 2.3f), "PlayerOne");
-        Shape(PrimitiveType.Cube, body, "Glass", new Vector3(0f, 0.74f, 0f), new Vector3(1.1f, 0.42f, 1.0f), "Glass");
-        Shape(PrimitiveType.Cube, body, "Paint_Roof", new Vector3(0f, 0.99f, -0.02f), new Vector3(1.16f, 0.1f, 1.08f), "PlayerOne");
-        Shape(PrimitiveType.Cube, body, "BumperBar", new Vector3(0f, 0.12f, 1.57f), new Vector3(1.3f, 0.2f, 0.14f), "Edge");
-        Shape(PrimitiveType.Cube, body, "HoodStripe", new Vector3(0f, 0.56f, 1.02f), new Vector3(0.34f, 0.04f, 1.0f), "Edge");
-        foreach (float side in new[] { -1f, 1f })
-            Shape(PrimitiveType.Sphere, body, "Headlight", new Vector3(side * 0.4f, 0.36f, 1.54f), new Vector3(0.32f, 0.32f, 0.18f), "Light");
-
-        // Übergroßer, offener Kofferraum: innen dunkel. Die Seiten sind gelb, denn dort zählt ein Treffer
+        Model("Car", "Car_Body", body, Vector3.zero);
         Transform trunk = Child(body, "Trunk", new Vector3(0f, 0f, -0.75f));
-        Shape(PrimitiveType.Cube, trunk, "Inside_Wall", new Vector3(0f, 0.5f, -0.02f), new Vector3(1.9f, 0.95f, 0.06f), "TrunkInside");
-        Shape(PrimitiveType.Cube, trunk, "Inside_Floor", new Vector3(0f, 0.08f, -0.5f), new Vector3(1.86f, 0.06f, 1.0f), "TrunkInside");
-        Shape(PrimitiveType.Cube, trunk, "Paint_Front", new Vector3(0f, 0.5f, 0.05f), new Vector3(2.1f, 0.98f, 0.1f), "PlayerOne");
-        Shape(PrimitiveType.Cube, trunk, "Paint_RimBottom", new Vector3(0f, 0.06f, -1.06f), new Vector3(1.9f, 0.16f, 0.14f), "PlayerOne");
-        foreach (float side in new[] { -1f, 1f })
-        {
-            Shape(PrimitiveType.Cube, trunk, "Target_Side", new Vector3(side * 0.99f, 0.5f, -0.5f), new Vector3(0.14f, 0.95f, 1.2f), "Target");
-            Shape(PrimitiveType.Cube, trunk, "Inside_Side", new Vector3(side * 0.91f, 0.5f, -0.5f), new Vector3(0.03f, 0.9f, 1.02f), "TrunkInside");
-            Shape(PrimitiveType.Cube, trunk, "Target_Top", new Vector3(side * 1.03f, 1.0f, -0.5f), new Vector3(0.3f, 0.12f, 1.28f), "Target");
-        }
-
-        Transform lid = Child(trunk, "Lid", new Vector3(0f, 1.0f, 0f));
+        Model("Car", "Car_Trunk", trunk, Vector3.zero);
+        Transform lid = Child(trunk, "Lid", new Vector3(0f, 1f, 0f));
         lid.localRotation = Quaternion.Euler(68f, 0f, 0f);
-        Shape(PrimitiveType.Cube, lid, "Paint_Lid", new Vector3(0f, 0.04f, -0.55f), new Vector3(1.9f, 0.08f, 1.1f), "PlayerOne");
-        Shape(PrimitiveType.Cube, lid, "Lid_Inside", new Vector3(0f, -0.03f, -0.55f), new Vector3(1.78f, 0.06f, 1.0f), "TrunkInside");
-        Shape(PrimitiveType.Cube, lid, "Paint_LidBack", new Vector3(0f, -0.3f, -1.08f), new Vector3(1.8f, 0.7f, 0.07f), "PlayerOne");
+        Model("Car", "Car_Lid", lid, Vector3.zero);
     }
 
     static PhysicsMaterial LoadOrCreateSlippery()
@@ -224,11 +275,12 @@ public static class BuildScene
 
         var rules = LoadOrCreate<MatchRules>("MatchRules");
         BuildLight();
-        Transform arena = BuildArena(out Object[] bumpers);
+        Transform arena = BuildArena(out Object[] bumpers, out ArenaWall wall);
+        Transform stadium = BuildStadium();
         Transform spawns = BuildSpawns();
 
-        GameObject one = PlaceCar(carPrefab, "Car Player 1", "PlayerOne", spawns.GetChild(0));
-        GameObject two = PlaceCar(carPrefab, "Car Player 2", "PlayerTwo", spawns.GetChild(1));
+        GameObject one = PlaceCar(carPrefab, "Car Player 1", 1, spawns.GetChild(0));
+        GameObject two = PlaceCar(carPrefab, "Car Player 2", 2, spawns.GetChild(1));
         var cars = new Object[] { one.GetComponent<CarController>(), two.GetComponent<CarController>() };
 
         var systems = new GameObject("Systems");
@@ -243,7 +295,8 @@ public static class BuildScene
 
         var shrinker = systems.AddComponent<ArenaShrinker>();
         Set(shrinker, "rules", rules);
-        Set(shrinker, "scaled", arena.Find("Platform"), spawns);
+        Set(respawner, "arena", shrinker);
+        Set(shrinker, "scaled", arena.Find("Field"), spawns);
         Set(shrinker, "moved", bumpers);
 
         var hits = systems.AddComponent<HitDetector>();
@@ -259,9 +312,14 @@ public static class BuildScene
         Set(match, "arena", shrinker);
 
         BuildHud(match);
+        var crowd = stadium.gameObject.AddComponent<Crowd>();
+        Set(crowd, "match", match);
+        foreach (string side in new[] { "One", "Two" })
+            Set(crowd, "fans" + side, stadium.Find($"Crowd_{side}_0"), stadium.Find($"Crowd_{side}_1"), stadium.Find($"Crowd_{side}_2"));
 
         PartyCamera view = BuildCamera(one.transform, two.transform);
-        GameSounds sounds = BuildSounds(match, cars, bumpers);
+        GameSounds sounds = BuildSounds(match, cars, bumpers, wall);
+        BuildMenu(match, input, sounds);
         var sequence = systems.AddComponent<HitSequence>();
         Set(sequence, "view", view);
         Set(sequence, "sounds", sounds);
@@ -274,7 +332,7 @@ public static class BuildScene
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
     }
 
-    static GameSounds BuildSounds(RoundManager match, Object[] cars, Object[] bumpers)
+    static GameSounds BuildSounds(RoundManager match, Object[] cars, Object[] bumpers, ArenaWall wall)
     {
         var go = new GameObject("Sounds");
         var source = go.AddComponent<AudioSource>();
@@ -286,6 +344,7 @@ public static class BuildScene
         Set(sounds, "match", match);
         Set(sounds, "cars", cars);
         Set(sounds, "bumpers", System.Array.ConvertAll(bumpers, b => (Object)((Transform)b).GetComponent<Bumper>()));
+        Set(sounds, "wall", wall);
         return sounds;
     }
 
@@ -399,11 +458,26 @@ public static class BuildScene
         panel.match = 0.5f;
         EditorUtility.SetDirty(panel);
 
-        var hud = new GameObject("HUD");
-        var renderer = hud.AddComponent<PanelRenderer>();
+        Set(NewScreen("HUD", "MatchHud", panel, 0).AddComponent<MatchHud>(), "match", match);
+    }
+
+    static void BuildMenu(RoundManager match, PlayerInputHub input, GameSounds sounds)
+    {
+        var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(Root + "/UI/PanelSettings.asset");
+        var menu = NewScreen("Menu", "Menu", panel, 10).AddComponent<GameMenu>();
+        Set(menu, "match", match);
+        Set(menu, "input", input);
+        Set(menu, "sounds", sounds);
+    }
+
+    static GameObject NewScreen(string name, string layout, PanelSettings panel, int order)
+    {
+        var screen = new GameObject(name);
+        var renderer = screen.AddComponent<PanelRenderer>();
+        renderer.sortingOrder = order;
         Set(renderer, "m_PanelSettings", panel);
-        Set(renderer, "sourceAsset", AssetDatabase.LoadAssetAtPath<VisualTreeAsset>(Root + "/UI/MatchHud.uxml"));
-        Set(hud.AddComponent<MatchHud>(), "match", match);
+        Set(renderer, "sourceAsset", AssetDatabase.LoadAssetAtPath<VisualTreeAsset>($"{Root}/UI/{layout}.uxml"));
+        return screen;
     }
 
     static void BuildLight()
@@ -425,30 +499,25 @@ public static class BuildScene
         RenderSettings.defaultReflectionMode = DefaultReflectionMode.Custom;
     }
 
-    static Transform BuildArena(out Object[] bumpers)
+    static Transform BuildArena(out Object[] bumpers, out ArenaWall wall)
     {
         var arena = new GameObject("Arena");
-        Transform platform = Child(arena.transform, "Platform", Vector3.zero);
-        Mesh cylinder = PrimitiveMesh(PrimitiveType.Cylinder);
+        Transform ground = Child(arena.transform, "Ground", Vector3.zero);
+        ground.gameObject.layer = GroundLayer;
+        var groundBox = ground.gameObject.AddComponent<BoxCollider>();
+        groundBox.center = Vector3.down;
+        groundBox.size = new Vector3(160f, 2f, 160f);
+        Disc(ground, 75f, 0f, "Ground");
 
-        GameObject floor = Shape(PrimitiveType.Cylinder, platform, "Floor", new Vector3(0f, -0.5f, 0f),
-            new Vector3(ArenaRadius * 2f, 0.5f, ArenaRadius * 2f), "Edge");
-        floor.layer = GroundLayer;
-        var floorCollider = floor.AddComponent<MeshCollider>();
-        floorCollider.sharedMesh = cylinder;
-        floorCollider.convex = true;
-
-        // Aufgemalte Ringe: heller Rand warnt vor der Kante
-        Disc(platform, "Paint_Outer", ArenaRadius - 0.9f, 0.01f, "Floor");
-        Disc(platform, "Paint_RingA", 10.5f, 0.02f, "FloorRing");
-        Disc(platform, "Paint_RingB", 9.7f, 0.03f, "Floor");
-        Disc(platform, "Paint_CenterA", 3f, 0.02f + 0.02f, "FloorRing");
-        Disc(platform, "Paint_CenterB", 2.3f, 0.05f, "Floor");
-
-        // Schwebender Fels darunter
-        Shape(PrimitiveType.Cylinder, platform, "RockA", new Vector3(0f, -2f, 0f), new Vector3(29f, 1.1f, 29f), "Rock");
-        Shape(PrimitiveType.Cylinder, platform, "RockB", new Vector3(0.6f, -4.4f, -0.4f), new Vector3(21f, 1.4f, 21f), "Rock");
-        Shape(PrimitiveType.Cylinder, platform, "RockC", new Vector3(-0.5f, -7.4f, 0.3f), new Vector3(11f, 1.8f, 11f), "Rock");
+        // Alles unter Field rückt beim Schrumpfen nach innen.
+        Transform field = Child(arena.transform, "Field", Vector3.zero);
+        Disc(field, ArenaRadius + 0.5f, 0.01f, "Edge");
+        Disc(field, ArenaRadius - 0.7f, 0.02f, "Floor");
+        Disc(field, 10.5f, 0.03f, "FloorRing");
+        Disc(field, 9.7f, 0.04f, "Floor");
+        Disc(field, 3f, 0.05f, "FloorRing");
+        Disc(field, 2.3f, 0.06f, "Floor");
+        wall = BuildBarrier(field);
 
         bumpers = new Object[3];
         for (int i = 0; i < 3; i++)
@@ -461,18 +530,50 @@ public static class BuildScene
             hitbox.radius = 0.9f;
             hitbox.height = 4f;
             hitbox.center = new Vector3(0f, 0.6f, 0f);
-            Transform look = Child(bumper.transform, "Visual", Vector3.zero);
-            Shape(PrimitiveType.Cylinder, look, "Post", new Vector3(0f, 0.5f, 0f), new Vector3(1.8f, 0.5f, 1.8f), "Bumper");
-            Shape(PrimitiveType.Cylinder, look, "Stripe", new Vector3(0f, 0.6f, 0f), new Vector3(1.88f, 0.12f, 1.88f), "Edge");
-            Shape(PrimitiveType.Sphere, look, "Cap", new Vector3(0f, 1f, 0f), new Vector3(1.7f, 0.6f, 1.7f), "Bumper");
-            Set(bumper.AddComponent<Bumper>(), "visual", look);
+            GameObject look = Model("Arena", "Bumper", bumper.transform, Vector3.zero);
+            Set(bumper.AddComponent<Bumper>(), "visual", look.transform);
             bumpers[i] = bumper.transform;
         }
         return arena.transform;
     }
 
-    static void Disc(Transform parent, string name, float radius, float height, string material) =>
-        Shape(PrimitiveType.Cylinder, parent, name, new Vector3(0f, height - 0.05f, 0f), new Vector3(radius * 2f, 0.05f, radius * 2f), material);
+    static ArenaWall BuildBarrier(Transform field)
+    {
+        Transform barrier = Child(field, "Barrier", Vector3.zero);
+        var body = barrier.gameObject.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
+        PhysicsMaterial slippery = LoadOrCreateSlippery();
+        float width = 2f * (ArenaRadius + 2f) * Mathf.Tan(Mathf.PI / BarrierSegments);
+        for (int i = 0; i < BarrierSegments; i++)
+        {
+            GameObject block = Model("Arena", "Barrier", barrier, Vector3.zero);
+            block.transform.localRotation = Quaternion.Euler(0f, 360f / BarrierSegments * i, 0f);
+            if (i % 2 == 0) Repaint(block, "Edge", "Bumper");
+            // Unsichtbar viel höher und dicker als der Stein, damit niemand darüber oder hindurch fliegt.
+            Box(block, slippery, new Vector3(0f, 4f, ArenaRadius + 1f), new Vector3(width, 10f, 2f));
+        }
+        return barrier.gameObject.AddComponent<ArenaWall>();
+    }
+
+    static Transform BuildStadium()
+    {
+        Transform stadium = new GameObject("Stadium").transform;
+        Model("Stadium", "Stands", stadium, Vector3.zero);
+        foreach (string side in new[] { "One", "Two" })
+            for (int i = 0; i < 3; i++)
+                Model("Stadium", $"Crowd_{side}_{i}", stadium, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        return stadium;
+    }
+
+    static void Disc(Transform parent, float radius, float height, string material)
+    {
+        GameObject disc = Model("Arena", "Disc", parent, new Vector3(0f, height, 0f));
+        disc.name = "Paint_" + radius;
+        disc.transform.localScale = new Vector3(radius, 1f, radius);
+        disc.GetComponent<MeshRenderer>().sharedMaterial = Materials[material];
+        disc.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+    }
 
     static Transform BuildSpawns()
     {
@@ -490,13 +591,13 @@ public static class BuildScene
         return root;
     }
 
-    static GameObject PlaceCar(GameObject prefab, string name, string paint, Transform spawn)
+    static GameObject PlaceCar(GameObject prefab, string name, int number, Transform spawn)
     {
         var car = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         car.name = name;
         car.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
-        foreach (MeshRenderer renderer in car.GetComponentsInChildren<MeshRenderer>())
-            if (renderer.name.StartsWith("Paint_")) renderer.sharedMaterial = Materials[paint];
+        if (number == 2) Repaint(car, "PlayerOne", "PlayerTwo");
+        Model("Car", "Car_Number" + number, car.transform.Find("Visual/Body"), Vector3.zero);
         return car;
     }
 
@@ -553,19 +654,6 @@ public static class BuildScene
         child.SetParent(parent, false);
         child.localPosition = localPosition;
         return child;
-    }
-
-    static GameObject Shape(PrimitiveType type, Transform parent, string name, Vector3 position, Vector3 scale, string material)
-    {
-        GameObject shape = GameObject.CreatePrimitive(type);
-        Object.DestroyImmediate(shape.GetComponent<Collider>());
-        shape.name = name;
-        shape.layer = parent.gameObject.layer;
-        shape.transform.SetParent(parent, false);
-        shape.transform.localPosition = position;
-        shape.transform.localScale = scale;
-        shape.GetComponent<MeshRenderer>().sharedMaterial = Materials[material];
-        return shape;
     }
 
     static Mesh PrimitiveMesh(PrimitiveType type)

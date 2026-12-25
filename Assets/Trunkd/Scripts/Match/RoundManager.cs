@@ -2,9 +2,9 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    public enum RoundPhase { Countdown, Playing, HitMoment, RoundOver, MatchOver }
+    public enum RoundPhase { Menu, Countdown, Playing, HitMoment, RoundOver, MatchOver }
 
-    /// <summary>Steuert den Ablauf: Countdown, Runde, Treffer-Moment, Ergebnis, nächste Runde, Matchende, Revanche.</summary>
+    /// <summary>Steuert den Ablauf: Menü, Countdown, Runde, Treffer-Moment, Ergebnis, nächste Runde, Matchende, Revanche.</summary>
     public sealed class RoundManager : MonoBehaviour
     {
         const int Nobody = -1;
@@ -24,6 +24,9 @@ namespace Trunkd
         float pendingTime;
 
         public MatchRules Rules => rules;
+        public bool IsPaused { get; private set; }
+        /// <summary>Im Treffer-Moment nicht, weil dort Start die Szene überspringt.</summary>
+        public bool CanPause => !IsPaused && Phase != RoundPhase.Menu && Phase != RoundPhase.HitMoment;
         public RoundPhase Phase { get; private set; }
         public MatchScore Score { get; private set; }
         /// <summary>Laufende Runde, beginnend bei 1. Wiederholte Runden zählen nicht doppelt.</summary>
@@ -41,23 +44,49 @@ namespace Trunkd
         public bool IsExploding => Phase == RoundPhase.HitMoment && hitSequence.HasExploded;
         public float TimeUntilShrink => Mathf.Max(0f, rules.shrinkAfter - RoundTime);
 
+        float timeScaleBeforePause;
         float IntroTime => RoundNumber == 1 && Score.RoundsOf(0) + Score.RoundsOf(1) == 0 && !replay ? rules.introTime : 0f;
         bool replay;
 
         void OnEnable() => hits.Hit += ReportHit;
-        void OnDisable() => hits.Hit -= ReportHit;
 
-        void Start() => StartMatch();
+        void OnDisable()
+        {
+            hits.Hit -= ReportHit;
+            SetPaused(false);
+        }
+
+        void Start() => OpenMenu();
+
+        public void OpenMenu()
+        {
+            ResetMatch();
+            Enter(RoundPhase.Menu);
+        }
+
+        public void SetPaused(bool paused)
+        {
+            if (paused == IsPaused) return;
+            IsPaused = paused;
+            if (paused) timeScaleBeforePause = Time.timeScale;
+            Time.timeScale = paused ? 0f : timeScaleBeforePause;
+        }
 
         public void StartMatch()
+        {
+            ResetMatch();
+            Enter(RoundPhase.Countdown);
+        }
+
+        void ResetMatch()
         {
             Score = new MatchScore(rules.roundsToWin);
             RoundNumber = 1;
             replay = false;
-            StartRound();
+            ResetRound();
         }
 
-        void StartRound()
+        void ResetRound()
         {
             RoundTime = 0f;
             RoundWinner = Nobody;
@@ -65,7 +94,6 @@ namespace Trunkd
             arena.SetProgress(0f);
             respawner.enabled = true;
             respawner.PlaceAtStart();
-            Enter(RoundPhase.Countdown);
         }
 
         void Enter(RoundPhase phase)
@@ -78,6 +106,7 @@ namespace Trunkd
 
         void Update()
         {
+            if (IsPaused) return;
             phaseTime += Phase == RoundPhase.HitMoment ? Time.unscaledDeltaTime : Time.deltaTime;
             switch (Phase)
             {
@@ -94,7 +123,8 @@ namespace Trunkd
                 case RoundPhase.RoundOver when phaseTime >= rules.resultTime:
                     replay = RoundWinner == Nobody;
                     if (!replay) RoundNumber++;
-                    StartRound();
+                    ResetRound();
+                    Enter(RoundPhase.Countdown);
                     break;
                 case RoundPhase.MatchOver when phaseTime >= RematchLock && input.ConfirmPressed:
                     StartMatch();

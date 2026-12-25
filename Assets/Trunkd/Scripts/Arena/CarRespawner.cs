@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Trunkd
 {
     /// <summary>
-    /// Stellt Autos zu Rundenbeginn auf und holt abgestürzte nach kurzer Pause zurück,
+    /// Stellt Autos zu Rundenbeginn auf. Als Sicherheitsnetz holt es ein Auto zurück, das doch hinter die Bande gerät,
     /// auf den Startplatz, der am weitesten vom Gegner entfernt ist.
     /// </summary>
     public sealed class CarRespawner : MonoBehaviour
@@ -12,8 +12,7 @@ namespace Trunkd
         [SerializeField] CarController[] cars = new CarController[2];
         [Tooltip("Mögliche Startplätze. Die ersten beiden gelten zu Rundenbeginn für Spieler 1 und 2.")]
         [SerializeField] Transform[] spawnPoints;
-        [Tooltip("Unterhalb dieser Höhe gilt ein Auto als abgestürzt.")]
-        [SerializeField] float fallHeight = -3f;
+        [SerializeField] ArenaShrinker arena;
 
         float[] waiting;
         CarShield[] shields;
@@ -38,7 +37,7 @@ namespace Trunkd
         {
             for (int i = 0; i < cars.Length; i++)
             {
-                if (cars[i].transform.position.y > fallHeight)
+                if (!arena.IsOutside(cars[i].transform.position))
                 {
                     waiting[i] = 0f;
                     continue;

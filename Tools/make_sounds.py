@@ -80,7 +80,16 @@ save("Explosion", mix(1.7, (0, 1, sweep(1.2, 120, 26, 0.5) * decay(1.2, 3.5)), (
                       (0, 0.6, noise(0.12, 1500, 12000) * decay(0.12, 35)),
                       *[(0.25 + 0.09 * i, 0.16, tone(f, 0.5, 9)) for i, f in enumerate((1047, 1319, 1568, 2093, 1760, 2637))]))
 save("Land", mix(0.35, (0, 1, sweep(0.3, 150, 45) * decay(0.3, 13)), (0, 0.4, noise(0.15, 200, 2500) * decay(0.15, 25))))
-save("Fall", mix(0.9, (0, 1, sweep(0.9, 1250, 190, 0.8) * np.linspace(1, 0.15, int(RATE * 0.9)))), 0.5)
+# Jubel: viele Stimmen, die leicht versetzt "wooo" rufen, dazu Rauschen als Menge
+crowd = [(0, 0.5, noise(2.6, 500, 2600) * np.sin(np.pi * np.linspace(0, 1, int(RATE * 2.6)) ** 0.5) ** 2)]
+for _ in range(45):
+    length = rng.uniform(0.8, 1.9)
+    x = t(length)
+    pitch = rng.uniform(190, 520) * (1 + 0.25 * np.sin(np.pi * x / length)) * (1 + 0.012 * np.sin(2 * np.pi * rng.uniform(4, 7) * x))
+    phase = 2 * np.pi * np.cumsum(pitch) / RATE
+    voice = sum(np.sin(k * phase) / k ** 1.5 for k in range(1, 6))
+    crowd.append((rng.uniform(0, 0.6), 0.055, voice * np.sin(np.pi * x / length) ** 0.7))
+save("Cheer", mix(2.7, *crowd), 0.6)
 save("Beep", tone(523.25, 0.28, 12), 0.6)
 save("Go", mix(0.6, (0, 1, tone(1046.5, 0.6, 6)), (0, 0.6, tone(1318.5, 0.6, 6))), 0.7)
 save("Point", mix(0.9, *[(i * 0.09, 0.8, tone(f, 0.6, 6)) for i, f in enumerate((523.25, 659.25, 783.99, 1046.5))]), 0.7)

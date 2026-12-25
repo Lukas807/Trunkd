@@ -1,0 +1,160 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UIElements;
+
+namespace Trunkd.Tests
+{
+    /// <summary>Bedient Startmenü und Pause mit simulierter Tastatur und simuliertem Gamepad.</summary>
+    public sealed class MenuTests : InputTestFixture
+    {
+        Keyboard keyboard;
+        Gamepad pad;
+        RoundManager match;
+        GameMenu menu;
+        float volume;
+        int savedVolume;
+
+        IEnumerator Load()
+        {
+            volume = AudioListener.volume;
+            savedVolume = PlayerPrefs.GetInt("Volume", -1);
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            pad = InputSystem.AddDevice<Gamepad>();
+            yield return SceneManager.LoadSceneAsync("Game");
+            match = Object.FindAnyObjectByType<RoundManager>();
+            menu = Object.FindAnyObjectByType<GameMenu>();
+            yield return null;
+            yield return null;
+        }
+
+        public override void TearDown()
+        {
+            Time.timeScale = 1f;
+            AudioListener.volume = volume;
+            if (savedVolume < 0) PlayerPrefs.DeleteKey("Volume");
+            else PlayerPrefs.SetInt("Volume", savedVolume);
+            base.TearDown();
+        }
+
+        IEnumerator Tap(Key key)
+        {
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(key));
+            yield return null;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState());
+            yield return null;
+        }
+
+        IEnumerator Tap(GamepadButton button)
+        {
+            InputSystem.QueueStateEvent(pad, new GamepadState(button));
+            yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState());
+            yield return null;
+        }
+
+        bool MenuVisible => !menu.Root.ClassListContains("hidden");
+        string Row(int i) => menu.Root.Query<Label>(className: "menu__row").ToList()[i].text;
+
+        [UnityTest]
+        public IEnumerator Game_WaitsInTheMenu_UntilSomeoneStarts([Values(false, true)] bool withGamepad)
+        {
+            yield return Load();
+            Assert.AreEqual(RoundPhase.Menu, match.Phase);
+            Assert.IsTrue(MenuVisible);
+            Assert.AreEqual("SPIELEN", Row(0));
+            var hud = Object.FindAnyObjectByType<MatchHud>();
+            Assert.IsTrue(hud.Root.ClassListContains("hidden"), "Punktestand gehört nicht ins Startmenü.");
+            yield return new WaitForSeconds(0.5f);
+            Assert.AreEqual(RoundPhase.Menu, match.Phase);
+
+            if (withGamepad) yield return Tap(GamepadButton.South);
+            else yield return Tap(Key.Enter);
+            Assert.AreEqual(RoundPhase.Countdown, match.Phase);
+            Assert.IsFalse(MenuVisible);
+            Assert.IsFalse(hud.Root.ClassListContains("hidden"));
+        }
+
+        [UnityTest]
+        public IEnumerator VolumeRow_StepsThroughLevels()
+        {
+            yield return Load();
+            yield return Tap(Key.DownArrow);
+            for (int i = 0; i < 5 && Row(1) != "TON: AUS"; i++) yield return Tap(Key.Space);
+            Assert.AreEqual("TON: AUS", Row(1));
+            Assert.AreEqual(0f, AudioListener.volume);
+            yield return Tap(Key.Space);
+            Assert.AreEqual("TON: LEISE", Row(1));
+            Assert.Greater(AudioListener.volume, 0f);
+            Assert.AreEqual(RoundPhase.Menu, match.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator Pause_StopsTime_AndLeadsBackToTheGameOrTheMenu([Values(false, true)] bool withGamepad)
+        {
+            yield return Load();
+            yield return Tap(Key.Enter);
+            IEnumerator PauseKey() => withGamepad ? Tap(GamepadButton.Start) : Tap(Key.Escape);
+
+            yield return PauseKey();
+            Assert.IsTrue(match.IsPaused && MenuVisible);
+            Assert.AreEqual(0f, Time.timeScale);
+            Assert.AreEqual("WEITER", Row(0));
+            yield return PauseKey();
+            Assert.IsFalse(match.IsPaused || MenuVisible);
+            Assert.AreEqual(1f, Time.timeScale);
+
+            yield return PauseKey();
+            yield return Tap(Key.W); // eine Zeile hoch springt ans Ende
+            yield return Tap(Key.Enter);
+            Assert.AreEqual(RoundPhase.Menu, match.Phase);
+            Assert.IsTrue(MenuVisible);
+            Assert.AreEqual(1f, Time.timeScale);
+            Assert.AreEqual("SPIELEN", Row(0));
+        }
+
+        [UnityTest]
+        public IEnumerator SkippingTheHitMoment_WithStart_DoesNotPause()
+        {
+            yield return Load();
+            match.StartMatch();
+            Time.timeScale = 10f;
+            while (match.Phase != RoundPhase.Playing) yield return null;
+            Time.timeScale = 1f;
+            match.ReportHit(0);
+            while (match.Phase == RoundPhase.Playing) yield return null;
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Tap(GamepadButton.Start);
+            Assert.AreEqual(RoundPhase.RoundOver, match.Phase);
+            Assert.IsFalse(match.IsPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator ResumingAfterTheMatch_DoesNotStartARematch()
+        {
+            yield return Load();
+            match.StartMatch();
+            Time.timeScale = 10f;
+            for (int round = 0; round < match.Rules.roundsToWin; round++)
+            {
+                while (match.Phase != RoundPhase.Playing) yield return null;
+                match.ReportHit(0);
+                while (match.Phase is RoundPhase.Playing or RoundPhase.HitMoment) yield return null;
+            }
+            Assert.AreEqual(RoundPhase.MatchOver, match.Phase);
+            yield return new WaitForSeconds(2f);
+            yield return Tap(Key.Escape);
+            Assert.IsTrue(match.IsPaused);
+            yield return Tap(Key.Enter);
+            Assert.IsFalse(match.IsPaused);
+            Assert.AreEqual(RoundPhase.MatchOver, match.Phase, "Enter im Menü darf nicht auch die Revanche starten.");
+            yield return Tap(GamepadButton.Start);
+            Assert.AreEqual(RoundPhase.Countdown, match.Phase, "Start am Gamepad startet die Revanche.");
+            Assert.IsFalse(match.IsPaused);
+        }
+    }
+}

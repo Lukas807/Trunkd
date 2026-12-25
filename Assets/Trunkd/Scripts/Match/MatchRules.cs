@@ -28,7 +28,8 @@ namespace Trunkd
         [Tooltip("Treffen beide innerhalb dieser Sekunden, wird die Runde wiederholt.")]
         [Min(0f)] public float tieWindow = 0.15f;
 
-        [Header("Absturz")]
+        [Header("Falls ein Auto doch hinter die Bande gerät")]
+        [Tooltip("Nach so vielen Sekunden kommt es zurück.")]
         [Min(0f)] public float respawnDelay = 1.5f;
         [Tooltip("So viele Sekunden zählt nach dem Wiedererscheinen kein Treffer.")]
         [Min(0f)] public float protectionTime = 1.5f;
@@ -42,7 +43,7 @@ namespace Trunkd
         [Min(0f)] public float resultTime = 3f;
 
         [Header("Schrumpfende Arena")]
-        [Tooltip("Nach so vielen Sekunden beginnt die Arena zu schrumpfen.")]
+        [Tooltip("Nach so vielen Sekunden rückt die Bande nach innen.")]
         [Min(0f)] public float shrinkAfter = 60f;
         [Tooltip("So lange dauert das Schrumpfen bis zur kleinsten Größe.")]
         [Min(1f)] public float shrinkDuration = 40f;

@@ -16,6 +16,10 @@ namespace Trunkd
         PlayerActions[] players;
         InputAction confirm;
         InputAction skip;
+        InputAction pause;
+        InputAction menuUp;
+        InputAction menuDown;
+        InputAction[] buttons;
 
         /// <summary>Aus = beide Autos bekommen weder Gas noch Lenkung, z. B. im Countdown.</summary>
         public bool DrivingEnabled { get; set; } = true;
@@ -25,6 +29,12 @@ namespace Trunkd
 
         /// <summary>Wie Bestätigen, aber ohne A: Das ist auf dem Gamepad das Gaspedal und würde versehentlich überspringen.</summary>
         public bool SkipPressed => skip.WasPressedThisFrame();
+
+        /// <summary>Escape oder Start auf einem beliebigen Gamepad.</summary>
+        public bool PausePressed => pause.WasPressedThisFrame();
+
+        /// <summary>-1 = eine Zeile hoch, 1 = eine Zeile runter, sonst 0.</summary>
+        public int MenuStep => (menuDown.WasPressedThisFrame() ? 1 : 0) - (menuUp.WasPressedThisFrame() ? 1 : 0);
 
         void Awake()
         {
@@ -37,6 +47,10 @@ namespace Trunkd
                 "<Gamepad>/start", "<Gamepad>/buttonSouth");
             skip = Button("Skip", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
                 "<Gamepad>/start", "<Gamepad>/buttonNorth");
+            pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
+            menuUp = Button("MenuUp", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "<Gamepad>/leftStick/up");
+            menuDown = Button("MenuDown", "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/dpad/down", "<Gamepad>/leftStick/down");
+            buttons = new[] { confirm, skip, pause, menuUp, menuDown };
         }
 
         static InputAction Button(string name, params string[] paths)
@@ -51,8 +65,7 @@ namespace Trunkd
             foreach (Gamepad pad in Gamepad.all) seats.Connect(pad.deviceId);
             AssignDevices();
             foreach (PlayerActions player in players) player.Map.Enable();
-            confirm.Enable();
-            skip.Enable();
+            foreach (InputAction button in buttons) button.Enable();
             InputSystem.onDeviceChange += OnDeviceChange;
         }
 
@@ -60,15 +73,13 @@ namespace Trunkd
         {
             InputSystem.onDeviceChange -= OnDeviceChange;
             foreach (PlayerActions player in players) player.Map.Disable();
-            confirm.Disable();
-            skip.Disable();
+            foreach (InputAction button in buttons) button.Disable();
         }
 
         void OnDestroy()
         {
             foreach (PlayerActions player in players) player.Map.Dispose();
-            confirm.Dispose();
-            skip.Dispose();
+            foreach (InputAction button in buttons) button.Dispose();
         }
 
         void Update()

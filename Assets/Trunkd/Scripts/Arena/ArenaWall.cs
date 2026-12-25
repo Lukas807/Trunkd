@@ -1,0 +1,34 @@
+using System;
+using UnityEngine;
+
+namespace Trunkd
+{
+    /// <summary>Bande rund um die Arena. Wer dagegenfährt, prallt weich ab.</summary>
+    public sealed class ArenaWall : MonoBehaviour
+    {
+        const float MinSpeed = 4f;
+        const float Cooldown = 0.25f;
+
+        [Tooltip("Anteil des Aufpralltempos, mit dem das Auto zurückfedert.")]
+        [Range(0f, 1f)] [SerializeField] float bounce = 0.35f;
+
+        float lastHit = float.NegativeInfinity;
+
+        /// <summary>Ein Auto ist mit dem genannten Tempo (m/s) dagegengefahren.</summary>
+        public event Action<float> Hit;
+
+        void OnCollisionEnter(Collision collision)
+        {
+            if (collision.rigidbody == null || !collision.rigidbody.TryGetComponent(out CarController car)) return;
+            if (Time.time - lastHit < Cooldown) return;
+
+            Vector3 inward = -Vector3.ProjectOnPlane(car.transform.position, Vector3.up).normalized;
+            float speed = -Vector3.Dot(car.VelocityBeforeStep, inward);
+            if (speed < MinSpeed) return;
+
+            lastHit = Time.time;
+            car.Knock(inward * (speed * bounce));
+            Hit?.Invoke(speed);
+        }
+    }
+}

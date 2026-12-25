@@ -9,7 +9,6 @@ namespace Trunkd
     /// </summary>
     public sealed class HitDetector : MonoBehaviour
     {
-        const float LowestHeight = -1f;
         const float NewContactAfter = 0.1f;
 
         [SerializeField] MatchRules rules;
@@ -50,7 +49,6 @@ namespace Trunkd
             bool isNewContact = Time.fixedTime - lastContact[attacker] > NewContactAfter;
             lastContact[attacker] = Time.fixedTime;
             if (!isNewContact || shields[1 - attacker].IsProtected) return;
-            if (cars[1 - attacker].transform.position.y < LowestHeight) return;
 
             if (Mathf.Abs(forwardSpeed) >= rules.minHitSpeed) Hit?.Invoke(attacker);
         }

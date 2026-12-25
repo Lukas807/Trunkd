@@ -11,8 +11,8 @@ namespace Trunkd
     {
         [SerializeField] Transform[] targets;
         [SerializeField] Vector3 arenaCenter;
-        [Tooltip("Weiter weg von der Mitte verfolgt die Kamera niemanden, z. B. beim Absturz.")]
-        [SerializeField] float arenaRadius = 18f;
+        [Tooltip("Weiter weg von der Mitte verfolgt die Kamera niemanden, z. B. beim Wegfliegen.")]
+        [SerializeField] float arenaRadius = 17f;
         [Tooltip("0 = Kamera folgt nur den Autos, 1 = Kamera bleibt auf der Arenamitte.")]
         [Range(0f, 1f)] [SerializeField] float centerPull = 0.25f;
         [Tooltip("Freier Rand um die Autos in Metern.")]

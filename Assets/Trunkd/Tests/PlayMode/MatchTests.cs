@@ -52,6 +52,8 @@ namespace Trunkd.Tests
             two = GameObject.Find("Car Player 2").GetComponent<CarController>();
             foreach (Bumper bumper in Object.FindObjectsByType<Bumper>()) bumper.gameObject.SetActive(false);
             yield return null;
+            match.StartMatch();
+            yield return null;
         }
 
         public override void TearDown()
@@ -88,7 +90,7 @@ namespace Trunkd.Tests
             Hold();
         }
 
-        IEnumerator HitRearSide() => DriveAt(new Vector3(-7f, 0f, -1.2f), 90f, 1.5f);
+        IEnumerator HitRearSide() => DriveAt(new Vector3(-5f, 0f, -1.2f), 90f, 1.5f);
 
         /// <summary>Treffer landen und die ganze Treffer-Szene abwarten.</summary>
         IEnumerator ScoreForPlayerOne()
@@ -268,21 +270,21 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator FallenCar_ComesBackProtected_ForAShortTime()
+        public IEnumerator CarOutsideTheWall_ComesBackProtected_ForAShortTime()
         {
             yield return StartGame();
             yield return Until(RoundPhase.Playing);
             var shield = one.GetComponent<CarShield>();
-            one.ResetTo(new Vector3(30f, -2f, 0f), Quaternion.identity);
+            one.ResetTo(new Vector3(30f, 1f, 0f), Quaternion.identity);
             for (float t = 0f; !shield.IsProtected; t += Time.deltaTime)
             {
-                Assert.Less(t, 3f, "Kein Schutz nach Absturz.");
+                Assert.Less(t, 3f, "Kein Schutz nach dem Zurückholen.");
                 yield return null;
             }
-            Assert.Greater(one.transform.position.y, -0.5f);
+            Assert.Less(one.transform.position.magnitude, 16f);
             yield return new WaitForSeconds(match.Rules.protectionTime + 0.2f);
             Assert.IsFalse(shield.IsProtected);
-            Assert.AreEqual(0, match.Score.RoundsOf(1), "Absturz darf keinen Punkt geben.");
+            Assert.AreEqual(0, match.Score.RoundsOf(1), "Zurückholen darf keinen Punkt geben.");
         }
 
         [UnityTest]
@@ -318,9 +320,8 @@ namespace Trunkd.Tests
             Assert.AreEqual(match.Rules.smallestSize, arena.Size, 0.001f);
             StringAssert.Contains("SCHRUMPFT", hud.Root.Q<Label>("timer").text);
 
-            float edge = 16f * arena.Size;
-            Assert.IsTrue(Physics.Raycast(new Vector3(0f, 3f, edge - 0.6f), Vector3.down, 6f, 1 << 6), "Boden fehlt innen.");
-            Assert.IsFalse(Physics.Raycast(new Vector3(0f, 3f, edge + 0.6f), Vector3.down, 6f, 1 << 6), "Boden steht außen über.");
+            Assert.IsTrue(Physics.Raycast(new Vector3(0f, 2f, 0f), Vector3.back, out RaycastHit wall, 40f, 1 << 0), "Bande fehlt.");
+            Assert.AreEqual(16f * arena.Size, wall.distance, 0.1f);
 
             Time.timeScale = 6f;
             yield return ScoreForPlayerOne();

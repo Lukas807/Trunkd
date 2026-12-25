@@ -4,7 +4,7 @@ namespace Trunkd
 {
     /// <summary>
     /// Einzige Farbquelle des Spiels.
-    /// Stil: Spielzeug-Insel am Himmel – klobige Formen, Bonbonfarben, große offene Kofferräume.
+    /// Stil: Spielzeug-Stadion – klobige Formen, Bonbonfarben, große offene Kofferräume.
     /// Gelb ist für die Trefferfläche reserviert (Seiten hinten), damit man sie sofort erkennt.
     /// </summary>
     public static class Palette
@@ -17,7 +17,15 @@ namespace Trunkd
         public static readonly Color Floor = Hex(0x47549B);
         public static readonly Color FloorRing = Hex(0x5766B5);
         public static readonly Color Edge = Hex(0xF6F1E7);
-        public static readonly Color Rock = Hex(0x6B4A7D);
+        public static readonly Color Ground = Hex(0x8C79B8);
+        public static readonly Color StandA = Hex(0x574A86);
+        public static readonly Color StandB = Hex(0x645699);
+        public static readonly Color Mast = Hex(0x3A2F5C);
+        public static readonly Color FanOne = Hex(0xD9694F);
+        public static readonly Color FanTwo = Hex(0x3FA79C);
+        public static readonly Color SkinA = Hex(0xF3C9A5);
+        public static readonly Color SkinB = Hex(0xB97A55);
+        public static readonly Color SkinC = Hex(0x7A4B36);
         public static readonly Color Bumper = Hex(0xEE4C93);
 
         public static readonly Color Tyre = Hex(0x231C33);
