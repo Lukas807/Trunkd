@@ -19,6 +19,8 @@ public static class BuildScene
     const int GroundLayer = 6;
     const int CarLayer = 7;
     const float ArenaRadius = 16f;
+    /// So viel größer als in den Bauplänen unten sind alle Spielfelder. Hindernisse behalten ihre Größe und rücken nur auseinander.
+    const float Roomy = 1.25f;
     const string BuildPath = "Builds/Windows/Trunkd.exe";
 
     static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
@@ -960,7 +962,7 @@ public static class BuildScene
         var map = new GameObject(name).AddComponent<ArenaMap>();
         map.title = title;
         map.tagline = tagline;
-        map.outline = outline;
+        map.outline = new ArenaOutline(outline.halfSize.x * Roomy, outline.halfSize.y * Roomy, outline.corner * Roomy);
         Transform field = Child(map.transform, "Field", Vector3.zero);
         map.wall = BuildBarrier(field, map);
 
@@ -968,13 +970,22 @@ public static class BuildScene
         map.spawnPoints = new Transform[starts.Length];
         for (int i = 0; i < starts.Length; i++)
         {
-            map.spawnPoints[i] = Child(spawns, "Spawn " + (i + 1), starts[i] + Vector3.up * 0.1f);
+            map.spawnPoints[i] = Child(spawns, "Spawn " + (i + 1), Spread(starts[i]) + Vector3.up * 0.1f);
             map.spawnPoints[i].rotation = Quaternion.LookRotation(-starts[i]);
         }
         map.scaled = new[] { field, spawns };
         items = Child(map.transform, "Items", Vector3.zero);
         items.gameObject.layer = GroundLayer;
         return map;
+    }
+
+    static Vector3 Spread(Vector3 place) => new Vector3(place.x * Roomy, place.y, place.z * Roomy);
+
+    /// Böden und Ränder wachsen in der Breite mit, aber nicht in der Höhe.
+    static GameObject Spread(GameObject look)
+    {
+        look.transform.localScale = Spread(look.transform.localScale);
+        return look;
     }
 
     /// Trägt alles ein, was inzwischen auf dem Spielfeld liegt.
@@ -1068,7 +1079,7 @@ public static class BuildScene
 
     static Transform Item(Transform items, string name, Vector3 position, float turn = 0f)
     {
-        Transform item = Child(items, name, position);
+        Transform item = Child(items, name, Spread(position));
         item.localRotation = Quaternion.Euler(0f, turn, 0f);
         return item;
     }
@@ -1100,7 +1111,7 @@ public static class BuildScene
     /// Liegt nur herum, ohne Kollision.
     static GameObject Decoration(Transform parent, string file, string part, Vector3 position, Quaternion turn, float size = 1f, params (string from, string to)[] paint)
     {
-        GameObject prop = Model(file, part, parent, position);
+        GameObject prop = Model(file, part, parent, Spread(position));
         prop.transform.localRotation = turn;
         prop.transform.localScale = Vector3.one * size;
         Repaint(prop, paint);
@@ -1127,6 +1138,7 @@ public static class BuildScene
     static void Puddle(Transform items, PatchKind kind, Vector3 position, float radius, int seed)
     {
         const int count = 48;
+        radius *= Roomy;
         var random = new System.Random(seed);
         var radii = new float[count];
         float[] shift = { (float)random.NextDouble() * 6.3f, (float)random.NextDouble() * 6.3f, (float)random.NextDouble() * 6.3f };
@@ -1208,6 +1220,7 @@ public static class BuildScene
     /// Boden und vier Wände der Umgebung, reine Kulisse.
     static void Surround(ArenaMap map, string floor, string wall, float half, float floorHeight, float wallHeight)
     {
+        half *= Roomy;
         GameObject ground = Panel(map.transform, floor, new Vector3(0f, floorHeight, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(half * 2f, half * 2f), floor);
         ground.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
         for (int i = 0; i < 4; i++)
@@ -1251,7 +1264,7 @@ public static class BuildScene
         ArenaMap map = NewMap("Playroom", "Spielzimmer", "Drei Ringtürme, viel Teppich, keine Ausreden.", new ArenaOutline(ArenaRadius, ArenaRadius, ArenaRadius), out Transform items,
             new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f));
         map.look = NewLook("Smoke", Palette.SkidOnRug);
-        Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -0.012f, 0f));
+        Spread(Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -0.012f, 0f)));
         for (int i = 0; i < 3; i++)
         {
             Transform item = Item(items, "Stacker " + (i + 1), Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0f, 6.5f));
@@ -1262,7 +1275,7 @@ public static class BuildScene
             Set(item.gameObject.AddComponent<Bumper>(), "visual", Model("Arena", "Stacker", item, Vector3.zero).transform);
         }
         BuildKeys(items, new Vector3(0f, 0f, 0f), new Vector3(0f, 0f, -12.2f), new Vector3(0f, 0f, 12.2f));
-        BuildRing(map, 1.654f, 0.85f, false, 7f, (root, i) => NewBlock(root, Vector3.zero, 0f, BlockColors[(i * 2 + i / 5) % BlockColors.Length]));
+        BuildRing(map, 1.68f, 0.85f, false, 7f, (root, i) => NewBlock(root, Vector3.zero, 0f, BlockColors[(i * 2 + i / 5) % BlockColors.Length]));
         BuildRoom(map.transform);
         return Finish(map, items);
     }
@@ -1287,7 +1300,7 @@ public static class BuildScene
         Transform top = Child(map.transform, "Table Top", Vector3.zero);
         top.gameObject.layer = GroundLayer;
         AddHull(top.gameObject, Prism("Table_Hull", OutlinePoints(map.outline), -1.9f, 0f));
-        Model("Kitchen", "Table", top, Vector3.zero);
+        Spread(Model("Kitchen", "Table", top, Vector3.zero));
         Transform floor = Child(map.transform, "Floor", new Vector3(0f, -17f, 0f));
         floor.gameObject.layer = GroundLayer;
         floor.gameObject.AddComponent<BoxCollider>().size = new Vector3(160f, 2f, 160f);
@@ -1328,7 +1341,7 @@ public static class BuildScene
         map.look.ambientGround = Palette.BathGround;
         map.look.background = Palette.BathWall;
 
-        Model("Bath", "Tub", FlatGround(map), Vector3.zero);
+        Spread(Model("Bath", "Tub", FlatGround(map), Vector3.zero));
         Surround(map, "BathFloor", "BathWall", 46f, -7f, 50f);
         Decoration(map.transform, "Bath", "Faucet", new Vector3(0f, 4.7f, 18.2f), Quaternion.identity, 1f, ("Chrome", "Steel"));
 
@@ -1375,15 +1388,15 @@ public static class BuildScene
         map.look.background = Palette.Sky;
 
         Transform ground = FlatGround(map);
-        Panel(ground, "SandFloor", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), new Vector2(43f, 30f), "Sand");
-        Model("Sandbox", "Ruts", ground, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        Model("Sandbox", "Frame", map.transform, Vector3.zero);
-        Model("Sandbox", "Lawn", map.transform, Vector3.zero);
+        Panel(ground, "SandFloor", Vector3.zero, Quaternion.Euler(90f, 0f, 0f), new Vector2(43f, 30f) * Roomy, "Sand");
+        Spread(Model("Sandbox", "Ruts", ground, Vector3.zero)).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
+        Spread(Model("Sandbox", "Frame", map.transform, Vector3.zero));
+        Spread(Model("Sandbox", "Lawn", map.transform, Vector3.zero));
         Surround(map, "Grass", "Sky", 60f, -0.25f, 60f);
         for (int i = 0; i < 4; i++)
         {
             Quaternion turn = Quaternion.Euler(0f, 90f * i, 0f);
-            Panel(map.transform, "Hedge", turn * new Vector3(0f, 4f, 50f), turn, new Vector2(110f, 9f), "Hedge");
+            Panel(map.transform, "Hedge", Spread(turn * new Vector3(0f, 4f, 50f)), turn, new Vector2(110f * Roomy, 9f), "Hedge");
         }
         map.sand = map.gameObject.AddComponent<SandField>();
 
@@ -1425,20 +1438,20 @@ public static class BuildScene
         map.look.background = Palette.NightWall;
         map.look.reflections = 0.22f;
 
-        Model("Desk", "Mat", FlatGround(map), Vector3.zero);
+        Spread(Model("Desk", "Mat", FlatGround(map), Vector3.zero));
         Surround(map, "Desk", "NightWall", 56f, -0.35f, 50f);
         Decoration(map.transform, "Desk", "Keyboard", new Vector3(-3f, -0.35f, 22.5f), Quaternion.Euler(0f, 3f, 0f));
-        Decoration(map.transform, "Desk", "Lamp", new Vector3(-26f, -0.35f, 9f), Quaternion.identity);
+        Decoration(map.transform, "Desk", "Lamp", new Vector3(-26f, -0.35f, 9f), Quaternion.identity, Roomy);
         Decoration(map.transform, "Arena", "Pencil", new Vector3(20f, -0.35f, 20f), Quaternion.Euler(0f, 105f, 0f), 1f, ("ToyRed", "ToyYellow"));
         Decoration(map.transform, "Arena", "Pencil", new Vector3(25.5f, -0.35f, -4f), Quaternion.Euler(0f, 12f, 0f));
         Decoration(map.transform, "Desk", "Notes", new Vector3(-26f, -0.35f, -7f), Quaternion.Euler(0f, 24f, 0f), 1f, ("NotePurple", "NoteYellow"));
 
-        var lamp = Child(map.transform, "Lamp Light", new Vector3(-19f, 21f, 12f)).gameObject.AddComponent<Light>();
+        var lamp = Child(map.transform, "Lamp Light", new Vector3(-19f, 21f, 12f) * Roomy).gameObject.AddComponent<Light>();
         lamp.type = LightType.Spot;
         lamp.transform.rotation = Quaternion.LookRotation(new Vector3(-2f, 0f, 1f) - lamp.transform.position);
         lamp.color = Palette.Lamp;
-        lamp.intensity = 1900f;
-        lamp.range = 60f;
+        lamp.intensity = 1900f * Roomy * Roomy;
+        lamp.range = 60f * Roomy;
         lamp.spotAngle = 44f;
         lamp.innerSpotAngle = 26f;
         lamp.shadows = LightShadows.Soft;
@@ -1481,7 +1494,7 @@ public static class BuildScene
     /// Alles rund um den Teppich: Dielen, Bücher, Stifte, Murmeln, Sofas und Wände. Reine Kulisse ohne Kollision.
     static void BuildRoom(Transform map)
     {
-        const float half = 46f, height = 34f;
+        const float half = 46f * Roomy, height = 34f;
         Transform room = Child(map, "Room", Vector3.zero);
         GameObject planks = Panel(room, "Planks", new Vector3(0f, -0.02f, 0f), Quaternion.Euler(90f, 0f, 0f), new Vector2(half * 2f, half * 2f), "Planks");
         planks.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
@@ -1506,12 +1519,12 @@ public static class BuildScene
         foreach ((float x, float y, float z, float turn, int color) in new[]
                  { (-3f, 0f, 20.6f, 20f, 4), (-1.2f, 0f, 21.2f, 50f, 3), (-2.2f, 1.5f, 20.9f, 8f, 2), (4.5f, 0f, 20.2f, 35f, 0), (-21.4f, 0f, 9.4f, 15f, 1), (-20.7f, 0f, -3.6f, 62f, 2),
                    (21.1f, 0f, 0.4f, 30f, 3), (20.6f, 0f, -3f, 12f, 4), (-14.6f, 0f, -14.8f, 28f, 0), (14.2f, 0f, -15.2f, 55f, 1) })
-            NewBlock(room, new Vector3(x, y, z), turn, BlockColors[color]);
+            NewBlock(room, Spread(new Vector3(x, y, z)), turn, BlockColors[color]);
     }
 
     static void Prop(string part, Transform parent, Vector3 position, Quaternion turn, float size, params (string from, string to)[] paint)
     {
-        GameObject prop = Model("Arena", part, parent, position);
+        GameObject prop = Model("Arena", part, parent, Spread(position));
         prop.transform.localRotation = turn;
         prop.transform.localScale = Vector3.one * size;
         Repaint(prop, paint);

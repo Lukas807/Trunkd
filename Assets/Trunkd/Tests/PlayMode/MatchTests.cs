@@ -347,7 +347,7 @@ namespace Trunkd.Tests
             StringAssert.Contains("SCHRUMPFT", hud.Root.Q<Label>("timer").text);
 
             Assert.IsTrue(Physics.Raycast(new Vector3(0f, 2f, 0f), Vector3.back, out RaycastHit wall, 40f, 1 << 0), "Bande fehlt.");
-            Assert.AreEqual(16f * arena.Size, wall.distance, 0.1f);
+            Assert.AreEqual(match.Maps.Current.outline.halfSize.y * arena.Size, wall.distance, 0.1f);
 
             Time.timeScale = 6f;
             yield return ScoreForPlayerOne();

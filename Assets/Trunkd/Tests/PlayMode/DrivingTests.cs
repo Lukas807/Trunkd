@@ -12,6 +12,8 @@ namespace Trunkd.Tests
         CarController one;
         CarController two;
 
+        static float Radius => Object.FindAnyObjectByType<Maps>().Current.outline.halfSize.x;
+
         [UnitySetUp]
         public IEnumerator LoadGame()
         {
@@ -151,7 +153,7 @@ namespace Trunkd.Tests
                 farthest = Mathf.Max(farthest, new Vector2(p.x, p.z).magnitude);
                 highest = Mathf.Max(highest, p.y);
             }
-            Assert.That(farthest, Is.InRange(12f, 16f), "Soll bis zur Bande kommen, aber nicht hindurch.");
+            Assert.That(farthest, Is.InRange(Radius - 4f, Radius), "Soll bis zur Bande kommen, aber nicht hindurch.");
             Assert.Less(highest, 1.5f, "Klettert an der Bande hoch.");
             Assert.Greater(one.transform.up.y, 0.8f);
         }
@@ -159,7 +161,7 @@ namespace Trunkd.Tests
         [UnityTest]
         public IEnumerator Wall_BouncesCarBack_AndItCanDriveAway()
         {
-            one.ResetTo(new Vector3(-6f, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            one.ResetTo(new Vector3(10f - Radius, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
             one.SetInput(1f, 0f);
             float bounce = 0f;
             for (float t = 0f; t < 1.2f; t += Time.fixedDeltaTime)
@@ -171,15 +173,15 @@ namespace Trunkd.Tests
             Assert.That(bounce, Is.InRange(2f, 9f));
             one.SetInput(-1f, 0f);
             yield return Seconds(1f);
-            Assert.Greater(one.transform.position.x, -8f, "Auto hängt an der Bande fest.");
+            Assert.Greater(one.transform.position.x, 8f - Radius, "Auto hängt an der Bande fest.");
         }
 
         [UnityTest]
         public IEnumerator ClosingWall_PushesParkedCarsInward()
         {
             var arena = Object.FindAnyObjectByType<ArenaShrinker>();
-            one.ResetTo(new Vector3(-13.6f, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
-            two.ResetTo(new Vector3(0f, 0.05f, -14.2f), Quaternion.Euler(0f, 90f, 0f));
+            one.ResetTo(new Vector3(2.4f - Radius, 0.05f, 0f), Quaternion.Euler(0f, -90f, 0f));
+            two.ResetTo(new Vector3(0f, 0.05f, 1.8f - Radius), Quaternion.Euler(0f, 90f, 0f));
             const float duration = 40f;
             for (float t = 0f; t < duration; t += Time.fixedDeltaTime)
             {
@@ -188,7 +190,7 @@ namespace Trunkd.Tests
             }
             foreach (CarController car in new[] { one, two })
             {
-                Assert.Less(new Vector2(car.transform.position.x, car.transform.position.z).magnitude, 16f * arena.Size, car.name);
+                Assert.Less(new Vector2(car.transform.position.x, car.transform.position.z).magnitude, Radius * arena.Size, car.name);
                 Assert.Greater(car.transform.up.y, 0.9f, car.name);
                 Assert.Less(car.transform.position.y, 0.5f, car.name);
             }

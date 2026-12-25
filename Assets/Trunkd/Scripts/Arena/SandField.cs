@@ -8,14 +8,14 @@ namespace Trunkd
     /// </summary>
     public sealed class SandField : MonoBehaviour
     {
-        const int Cells = 64;
+        const int Cells = 72;
         const float CellSize = 0.75f;
 
         [Tooltip("Höchsttempo im losen Sand als Anteil.")]
         [Range(0.3f, 1f)] [SerializeField] float looseSpeed = 0.7f;
         [Tooltip("Halbachsen der fertigen Spur um die Burg.")]
-        [SerializeField] Vector2 lane = new Vector2(13.2f, 8.6f);
-        [SerializeField] float laneHalfWidth = 1.7f;
+        [SerializeField] Vector2 lane = new Vector2(16.5f, 10.75f);
+        [SerializeField] float laneHalfWidth = 2.1f;
         [Tooltip("Wie fest der Sand nach einmal Drüberfahren ist.")]
         [Range(0f, 1f)] [SerializeField] float packedPerPass = 0.8f;
 

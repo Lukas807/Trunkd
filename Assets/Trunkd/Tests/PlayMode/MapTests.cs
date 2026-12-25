@@ -61,7 +61,7 @@ namespace Trunkd.Tests
         {
             yield return Load(0);
             Place(two, 0f, 14f, 90f);
-            Place(one, -13f, -4f, 90f);
+            Place(one, -14f, -12f, 90f);
             one.FillNitro();
             one.SetInput(1f, 0f, true);
             float fastest = 0f;
@@ -82,7 +82,7 @@ namespace Trunkd.Tests
             float before = one.Nitro;
             yield return Steps(100);
             float drifting = one.Nitro - before;
-            Place(one, -13f, -4f, 90f);
+            Place(one, -14f, -12f, 90f);
             before = one.Nitro;
             yield return Steps(100);
             Debug.Log($"[Messung] Nitro: Spitze {fastest:F1} m/s, Tank je Sekunde {drifting:P0} im Drift, {one.Nitro - before:P0} im Stand");
@@ -105,8 +105,8 @@ namespace Trunkd.Tests
 
             yield return WaitFor(RoundPhase.Playing);
             Assert.Greater(one.transform.position.y, -0.5f, "In der nächsten Runde stehen beide wieder auf dem Tisch.");
-            one.ResetTo(new Vector3(25f, 1f, 0f), Quaternion.identity);
-            two.ResetTo(new Vector3(-25f, 1f, 0f), Quaternion.identity);
+            one.ResetTo(new Vector3(31f, 1f, 0f), Quaternion.identity);
+            two.ResetTo(new Vector3(-31f, 1f, 0f), Quaternion.identity);
             for (float t = 0f; match.Phase == RoundPhase.Playing && t < 4f; t += Time.deltaTime) yield return null;
             Assert.AreEqual(-1, match.RoundWinner);
             Assert.AreEqual(1, match.Score.RoundsOf(1), "Fallen beide, bekommt niemand einen Punkt.");
@@ -149,8 +149,8 @@ namespace Trunkd.Tests
             float slidOnFloor = 0f, slidOnWater = 0f;
             foreach (bool wet in new[] { false, true })
             {
-                Place(two, 0f, 11f, 90f);
-                Place(one, wet ? 10.4f : -1f, wet ? -6.8f : -11f, 0f);
+                Place(two, 3f, 11f, 90f);
+                Place(one, wet ? 13f : -1f, wet ? -8.5f : -11f, 0f);
                 one.Body.linearVelocity = Vector3.right * 5f;
                 yield return Steps(20);
                 Assert.AreEqual(wet, one.Ground.IsWet);
@@ -165,7 +165,7 @@ namespace Trunkd.Tests
         public IEnumerator Drain_PullsParkedCars_ButYouCanDriveOut()
         {
             yield return Load(Bath);
-            Place(two, 0f, 11f, 90f);
+            Place(two, 3f, 11f, 90f);
             Place(one, 5.5f, 0f, 90f);
             yield return Steps(100);
             float pulled = 5.5f - new Vector2(one.transform.position.x, one.transform.position.z).magnitude;
@@ -179,7 +179,7 @@ namespace Trunkd.Tests
         public IEnumerator SyrupAndLooseSand_SlowYouDown_TracksDoNot()
         {
             yield return Load(Kitchen);
-            Place(one, 8f, 4.2f, 90f, 14f);
+            Place(one, 10f, 5.25f, 90f, 14f);
             one.SetInput(1f, 0f);
             yield return Steps(12);
             Assert.Less(one.ForwardSpeed, 13f, "Sirup klebt.");
@@ -187,7 +187,7 @@ namespace Trunkd.Tests
             yield return Load(Sandbox);
             Place(two, 0f, 12f, 90f);
             var speeds = new List<float>();
-            foreach (float z in new[] { -8.6f, -12.2f })
+            foreach (float z in new[] { -10.75f, -15.2f })
             {
                 Place(one, -3f, z, 90f, 6f);
                 one.SetInput(1f, 0f);
@@ -203,7 +203,7 @@ namespace Trunkd.Tests
         {
             yield return Load(Desk);
             Place(two, 15f, 0f, 0f);
-            Place(one, 0f, -11f, 0f, 10f);
+            Place(one, 0f, -12.4f, 0f, 10f);
             one.SetInput(1f, 0f);
             bool landed = false;
             float highest = 0f;
