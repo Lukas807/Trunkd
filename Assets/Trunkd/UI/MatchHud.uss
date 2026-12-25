@@ -157,10 +157,10 @@
 .menu__heading { font-size: 130px; margin-top: 120px; -unity-text-outline-width: 6px; -unity-text-outline-color: var(--ink); }
 .menu__rows { align-items: center; }
 .menu__row {
-    font-size: 54px;
-    width: 560px;
-    margin: 9px 0;
-    padding: 10px 0;
+    font-size: 46px;
+    width: 640px;
+    margin: 7px 0;
+    padding: 6px 0;
     -unity-text-align: middle-center;
     border-radius: 22px;
     border-width: 6px;
@@ -172,4 +172,28 @@
     transition-timing-function: ease-out-back;
 }
 .menu__row--selected { background-color: var(--yellow); scale: 1.12 1.12; }
+.menu__status { font-size: 40px; margin-bottom: 18px; padding: 8px 28px; border-radius: 16px; background-color: var(--ink); -unity-text-align: middle-center; }
+.menu__code {
+    font-size: 120px;
+    letter-spacing: 18px;
+    padding: 0 40px 0 58px;
+    margin-bottom: 18px;
+    border-radius: 22px;
+    border-width: 6px;
+    border-color: var(--ink);
+    background-color: var(--yellow);
+    color: var(--ink);
+}
+.menu__field { width: 640px; margin: 0 0 18px 0; }
+.menu__field > .unity-base-text-field__input {
+    font-size: 90px;
+    letter-spacing: 14px;
+    -unity-text-align: middle-center;
+    padding: 6px 0;
+    border-radius: 22px;
+    border-width: 6px;
+    border-color: var(--ink);
+    background-color: var(--yellow);
+    color: var(--ink);
+}
 .help { align-items: center; }

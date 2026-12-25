@@ -12,9 +12,16 @@ namespace Trunkd
         float timeLeft;
 
         public bool IsProtected => timeLeft > 0f;
+        public float TimeLeft => timeLeft;
 
         public void Protect(float seconds) => SetTime(seconds);
         public void Clear() => SetTime(0f);
+
+        /// <summary>Übernimmt die Schutzzeit vom Gastgeber, wenn sie spürbar abweicht.</summary>
+        public void Match(float seconds)
+        {
+            if (Mathf.Abs(timeLeft - Mathf.Max(0f, seconds)) > 0.1f) SetTime(seconds);
+        }
 
         void Update()
         {

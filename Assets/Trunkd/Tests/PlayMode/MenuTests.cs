@@ -66,7 +66,7 @@ namespace Trunkd.Tests
             yield return Load();
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
             Assert.IsTrue(MenuVisible);
-            Assert.AreEqual("SPIELEN", Row(0));
+            Assert.AreEqual("ZU ZWEIT AN EINEM PC", Row(0));
             var hud = Object.FindAnyObjectByType<MatchHud>();
             Assert.IsTrue(hud.Root.ClassListContains("hidden"), "Punktestand gehört nicht ins Startmenü.");
             yield return new WaitForSeconds(0.5f);
@@ -84,11 +84,12 @@ namespace Trunkd.Tests
         {
             yield return Load();
             yield return Tap(Key.DownArrow);
-            for (int i = 0; i < 5 && Row(1) != "TON: AUS"; i++) yield return Tap(Key.Space);
-            Assert.AreEqual("TON: AUS", Row(1));
+            yield return Tap(Key.DownArrow);
+            for (int i = 0; i < 5 && Row(2) != "TON: AUS"; i++) yield return Tap(Key.Space);
+            Assert.AreEqual("TON: AUS", Row(2));
             Assert.AreEqual(0f, AudioListener.volume);
             yield return Tap(Key.Space);
-            Assert.AreEqual("TON: LEISE", Row(1));
+            Assert.AreEqual("TON: LEISE", Row(2));
             Assert.Greater(AudioListener.volume, 0f);
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
         }
@@ -114,7 +115,7 @@ namespace Trunkd.Tests
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
             Assert.IsTrue(MenuVisible);
             Assert.AreEqual(1f, Time.timeScale);
-            Assert.AreEqual("SPIELEN", Row(0));
+            Assert.AreEqual("ZU ZWEIT AN EINEM PC", Row(0));
         }
 
         [UnityTest]
@@ -155,6 +156,58 @@ namespace Trunkd.Tests
             yield return Tap(GamepadButton.Start);
             Assert.AreEqual(RoundPhase.Countdown, match.Phase, "Start am Gamepad startet die Revanche.");
             Assert.IsFalse(match.IsPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlinePages_LeadToTheCodeField_AndBack()
+        {
+            yield return Load();
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.Enter);
+            Assert.AreEqual("SPIEL ERSTELLEN", Row(0));
+            Assert.AreEqual("MIT CODE BEITRETEN", Row(1));
+            yield return Tap(Key.DownArrow);
+            yield return Tap(Key.Enter);
+            var field = menu.Root.Q<TextField>("code-field");
+            Assert.IsFalse(field.ClassListContains("hidden"));
+            field.value = "ab 3-x";
+            Assert.AreEqual("AB3X", field.value, "Codes sind groß geschrieben und ohne Leerzeichen.");
+            yield return Tap(Key.S);
+            Assert.IsTrue(menu.Root.Query<Label>(className: "menu__row").ToList()[0].ClassListContains("menu__row--selected"),
+                "S ist im Textfeld ein Buchstabe und darf nicht das Menü bewegen.");
+            yield return Tap(Key.Escape);
+            Assert.AreEqual("SPIEL ERSTELLEN", Row(0));
+            Assert.IsTrue(field.ClassListContains("hidden"));
+            Assert.AreEqual(RoundPhase.Menu, match.Phase);
+        }
+
+        [UnityTest]
+        public IEnumerator OnlinePause_KeepsTheGameRunning_AndReleasesTheCar()
+        {
+            yield return Load();
+            match.StartOnlineMatch(MatchRole.Host);
+            var hub = Object.FindAnyObjectByType<PlayerInputHub>();
+            Time.timeScale = 10f;
+            while (match.Phase != RoundPhase.Playing) yield return null;
+            Time.timeScale = 1f;
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.UpArrow));
+            yield return null;
+            Assert.AreEqual(1f, hub.ReadAnyone().Throttle, "Online steuern auch die Pfeiltasten das eigene Auto.");
+
+            yield return Tap(Key.Escape);
+            Assert.IsTrue(match.IsPaused && MenuVisible);
+            Assert.AreEqual(1f, Time.timeScale, "Der andere spielt weiter.");
+            Assert.AreEqual("SPIEL VERLASSEN", Row(2));
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.UpArrow));
+            yield return null;
+            Assert.AreEqual(0f, hub.ReadAnyone().Throttle);
+            float before = match.RoundTime;
+            yield return new WaitForSeconds(0.2f);
+            Assert.Greater(match.RoundTime, before);
+
+            match.EndOnlineMatch();
+            Assert.AreEqual(RoundPhase.Menu, match.Phase);
+            Assert.IsFalse(match.IsPaused || match.IsOnline);
         }
     }
 }

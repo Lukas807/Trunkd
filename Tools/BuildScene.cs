@@ -58,7 +58,7 @@ public static class BuildScene
     {
         PlayerSettings.productName = "Trunk'd";
         PlayerSettings.companyName = "Trunkd";
-        PlayerSettings.runInBackground = false;
+        PlayerSettings.runInBackground = false; // Online schaltet OnlineSession es selbst ein.
         PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
         PlayerSettings.resizableWindow = true;
         var icon = AssetDatabase.LoadAssetAtPath<Texture2D>(Root + "/Icon/Icon.png");
@@ -349,7 +349,8 @@ public static class BuildScene
 
         PartyCamera view = BuildCamera(one.transform, two.transform);
         GameSounds sounds = BuildSounds(match, cars, bumpers, wall);
-        BuildMenu(match, input, sounds);
+        OnlineSession online = BuildOnline(match, input, cars);
+        BuildMenu(match, input, sounds, online);
         var sequence = systems.AddComponent<HitSequence>();
         Set(sequence, "view", view);
         Set(sequence, "sounds", sounds);
@@ -516,13 +517,53 @@ public static class BuildScene
         Set(NewScreen("HUD", "MatchHud", panel, 0).AddComponent<MatchHud>(), "match", match);
     }
 
-    static void BuildMenu(RoundManager match, PlayerInputHub input, GameSounds sounds)
+    static OnlineSession BuildOnline(RoundManager match, PlayerInputHub input, Object[] cars)
+    {
+        // Unity Netcode ist nur als Unterbau dabei. Es darf weder eigene Welten starten noch die Physik übernehmen.
+        var config = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/NetcodeConfig.asset");
+        SetInt(config, "EnableClientServerBootstrap", 0);
+        SetInt(config, "PhysicsRunMode", (int)Unity.Netcode.PhysicGroupRunMode.UserControlled);
+
+        string path = Root + "/Prefabs/OnlineMatch.prefab";
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
+        {
+            var draft = new GameObject("OnlineMatch", typeof(Unity.Netcode.NetworkObject), typeof(OnlineMatch));
+            PrefabUtility.SaveAsPrefabAsset(draft, path);
+            Object.DestroyImmediate(draft);
+        }
+
+        var go = new GameObject("Network");
+        var network = go.AddComponent<Unity.Netcode.NetworkManager>();
+        var transport = go.AddComponent<Unity.Netcode.Transports.UTP.UnityTransport>();
+        transport.DisconnectTimeoutMS = 10000;
+        transport.MaxConnectAttempts = 12;
+        network.RunInBackground = false;
+        network.NetworkConfig = new Unity.Netcode.NetworkConfig
+        {
+            NetworkTransport = transport,
+            ProtocolVersion = OnlineSession.ProtocolVersion,
+            EnableSceneManagement = false
+        };
+        network.NetworkConfig.Prefabs.NetworkPrefabsLists.Add(
+            AssetDatabase.LoadAssetAtPath<Unity.Netcode.NetworkPrefabsList>("Assets/DefaultNetworkPrefabs.asset"));
+
+        var online = new GameObject("Online").AddComponent<OnlineSession>();
+        Set(online, "match", match);
+        Set(online, "input", input);
+        Set(online, "cars", cars);
+        Set(online, "network", network);
+        Set(online, "matchPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<Unity.Netcode.NetworkObject>());
+        return online;
+    }
+
+    static void BuildMenu(RoundManager match, PlayerInputHub input, GameSounds sounds, OnlineSession online)
     {
         var panel = AssetDatabase.LoadAssetAtPath<PanelSettings>(Root + "/UI/PanelSettings.asset");
         var menu = NewScreen("Menu", "Menu", panel, 10).AddComponent<GameMenu>();
         Set(menu, "match", match);
         Set(menu, "input", input);
         Set(menu, "sounds", sounds);
+        Set(menu, "online", online);
     }
 
     static GameObject NewScreen(string name, string layout, PanelSettings panel, int order)

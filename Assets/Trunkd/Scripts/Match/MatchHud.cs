@@ -15,6 +15,8 @@ namespace Trunkd
         PanelRenderer panel;
         VisualElement[] pips;
         VisualElement intro;
+        VisualElement[] cards;
+        Label[] chipNames;
         Label goal;
         Label timer;
         Label banner;
@@ -37,6 +39,8 @@ namespace Trunkd
             Root = root.Q("hud");
             pips = new[] { root.Q("pips-one"), root.Q("pips-two") };
             intro = root.Q("intro");
+            cards = new[] { root.Q("card-one"), root.Q("card-two") };
+            chipNames = new[] { root.Q<Label>("name-one"), root.Q<Label>("name-two") };
             goal = root.Q<Label>("goal");
             timer = root.Q<Label>("timer");
             banner = root.Q<Label>("banner");
@@ -50,6 +54,7 @@ namespace Trunkd
             if (Root == null || match.Score == null) return;
             Root.EnableInClassList("hidden", match.Phase == RoundPhase.Menu);
             for (int player = 0; player < pips.Length; player++) ShowPips(player);
+            ShowNames();
             ShowTimer();
             ShowIntro();
             ShowMessage();
@@ -67,6 +72,19 @@ namespace Trunkd
             }
             for (int i = 0; i < row.childCount; i++)
                 row[i].EnableInClassList("pip--won", i < match.Score.RoundsOf(player));
+        }
+
+        void ShowNames()
+        {
+            int me = match.Role switch { MatchRole.Host => 0, MatchRole.Guest => 1, _ => -1 };
+            for (int player = 0; player < chipNames.Length; player++)
+            {
+                string name = $"SPIELER {player + 1}";
+                chipNames[player].text = player == me ? name + " (DU)" : name;
+                cards[player].Q<Label>(className: "card__name").text = player == me ? "DAS BIST DU" : name;
+                cards[player].Q<Label>(className: "card__keys").text =
+                    player == me ? "W A S D" : match.IsOnline ? "online" : player == 0 ? "W A S D" : "Pfeiltasten";
+            }
         }
 
         void ShowTimer()

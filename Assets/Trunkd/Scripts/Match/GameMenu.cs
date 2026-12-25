@@ -12,6 +12,8 @@ namespace Trunkd
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class GameMenu : MonoBehaviour
     {
+        enum Page { Main, Online, Join, Waiting, Pause }
+
         const string VolumeKey = "Volume";
         const int BulbsPerRow = 19;
         const long BlinkMilliseconds = 380;
@@ -20,14 +22,19 @@ namespace Trunkd
         [SerializeField] RoundManager match;
         [SerializeField] PlayerInputHub input;
         [SerializeField] GameSounds sounds;
+        [SerializeField] OnlineSession online;
 
         PanelRenderer panel;
         VisualElement root;
         VisualElement title;
         VisualElement help;
         Label heading;
+        Label status;
+        Label code;
+        TextField codeField;
+        Page page;
         Label[] rows;
-        Action[] actions = Array.Empty<Action>();
+        (string text, Action run)[] entries = Array.Empty<(string, Action)>();
         int selected;
         int volumeStep;
         bool wasOpen;
@@ -57,6 +64,10 @@ namespace Trunkd
             title = root.Q("title");
             help = root.Q("help");
             heading = root.Q<Label>("heading");
+            status = root.Q<Label>("status");
+            code = root.Q<Label>("code");
+            codeField = root.Q<TextField>("code-field");
+            codeField.RegisterValueChangedCallback(change => codeField.SetValueWithoutNotify(CleanCode(change.newValue)));
             rows = root.Query<Label>(className: "menu__row").ToList().ToArray();
             for (int i = 0; i < rows.Length; i++)
             {
@@ -84,20 +95,44 @@ namespace Trunkd
             }).Every(BlinkMilliseconds);
         }
 
+        static string CleanCode(string typed) =>
+            new string(Array.FindAll(typed.ToUpperInvariant().ToCharArray(), char.IsLetterOrDigit));
+
         void Update()
         {
             if (root == null) return;
 
+            if (IsOpen && wasOpen) FollowConnection();
             if (match.IsPaused && input.PausePressed) match.SetPaused(false);
             else if (match.CanPause && match.Phase == lastPhase && input.PausePressed) match.SetPaused(true);
-            else if (IsOpen && wasOpen)
-            {
-                if (input.MenuStep != 0) Select((selected + input.MenuStep + actions.Length) % actions.Length);
-                if (input.ConfirmPressed) Run(selected);
-            }
+            else if (IsOpen && wasOpen) Navigate();
 
-            if (IsOpen != wasOpen) Refresh();
+            bool leftPause = IsOpen && page == Page.Pause != match.IsPaused;
+            if (IsOpen != wasOpen || leftPause) Refresh();
             lastPhase = match.Phase;
+        }
+
+        /// <summary>Wechselt die Seite, wenn sich an der Online-Verbindung etwas getan hat.</summary>
+        void FollowConnection()
+        {
+            if (page == Page.Pause) return;
+            bool busy = online.Status != OnlineStatus.Offline;
+            if (busy && page != Page.Waiting) Show(Page.Waiting);
+            else if (!busy && page == Page.Waiting) Show(Page.Online);
+            else if (page == Page.Waiting) ShowWaiting();
+        }
+
+        void Navigate()
+        {
+            if (page == Page.Join)
+            {
+                // W, S und Leertaste gehören hier zum Textfeld.
+                if (input.PausePressed) Show(Page.Online);
+                else if (input.SubmitPressed) Run(0);
+                return;
+            }
+            if (input.MenuStep != 0) Select((selected + input.MenuStep + entries.Length) % entries.Length);
+            if (input.ConfirmPressed) Run(selected);
         }
 
         void Refresh()
@@ -107,39 +142,101 @@ namespace Trunkd
             UnityEngine.Cursor.visible = IsOpen;
             if (!IsOpen) return;
 
-            bool isMain = match.Phase == RoundPhase.Menu;
-            title.EnableInClassList("hidden", !isMain);
-            help.EnableInClassList("hidden", !isMain);
-            heading.EnableInClassList("hidden", isMain);
-            actions = isMain
-                ? new Action[] { StartGame, NextVolume, Quit }
-                : new Action[] { Resume, NextVolume, BackToMenu };
-            rows[0].text = isMain ? "SPIELEN" : "WEITER";
-            rows[2].text = isMain ? "BEENDEN" : "HAUPTMENÜ";
-            ShowVolume();
-            selected = 0;
-            ShowSelection();
+            if (match.IsPaused) Show(Page.Pause);
+            else Show(online.Message == "" ? Page.Main : Page.Online);
         }
+
+        void Show(Page next)
+        {
+            page = next;
+            bool isMain = page == Page.Main;
+            ShowIf(title, page != Page.Pause);
+            ShowIf(help, isMain);
+            ShowIf(heading, page == Page.Pause);
+            ShowIf(status, page is Page.Online or Page.Join or Page.Waiting);
+            ShowIf(codeField, page == Page.Join);
+            ShowIf(code, false);
+            entries = page switch
+            {
+                Page.Main => new (string, Action)[]
+                {
+                    ("ZU ZWEIT AN EINEM PC", StartGame), ("ONLINE SPIELEN", () => Show(Page.Online)), (VolumeText, NextVolume), ("BEENDEN", Quit)
+                },
+                Page.Online => new (string, Action)[]
+                {
+                    ("SPIEL ERSTELLEN", online.CreateGame), ("MIT CODE BEITRETEN", () => Show(Page.Join)), ("ZURÜCK", () => Show(Page.Main))
+                },
+                Page.Join => new (string, Action)[] { ("BEITRETEN", Join), ("ZURÜCK", () => Show(Page.Online)) },
+                Page.Waiting => new (string, Action)[] { ("ABBRECHEN", online.Leave) },
+                _ => new (string, Action)[]
+                {
+                    ("WEITER", Resume), (VolumeText, NextVolume), (match.IsOnline ? "SPIEL VERLASSEN" : "HAUPTMENÜ", BackToMenu)
+                }
+            };
+            if (page == Page.Online) status.text = online.Message == "" ? "Jeder spielt an seinem eigenen PC" : online.Message;
+            if (page == Page.Join)
+            {
+                status.text = "Code von deinem Mitspieler eingeben";
+                codeField.SetValueWithoutNotify("");
+                codeField.schedule.Execute(() => codeField.Focus()).StartingIn(50);
+            }
+            else codeField.Blur();
+            selected = 0;
+            ShowRows();
+            if (page == Page.Waiting) ShowWaiting();
+        }
+
+        void ShowWaiting()
+        {
+            bool hasCode = online.Status == OnlineStatus.WaitingForGuest;
+            status.text = hasCode ? "Schick deinem Mitspieler diesen Code" : "Verbinde ...";
+            code.text = online.Code;
+            ShowIf(code, hasCode);
+            if (!hasCode || entries.Length > 1) return;
+            entries = new (string, Action)[] { ("CODE KOPIEREN", CopyCode), ("ABBRECHEN", online.Leave) };
+            ShowRows();
+        }
+
+        void CopyCode()
+        {
+            GUIUtility.systemCopyBuffer = online.Code;
+            entries[0].text = "KOPIERT!";
+            ShowRows();
+        }
+
+        void Join()
+        {
+            string typed = CleanCode(codeField.value);
+            if (typed.Length > 0) online.JoinGame(typed);
+        }
+
+        static void ShowIf(VisualElement element, bool visible) => element.EnableInClassList("hidden", !visible);
 
         void Select(int row)
         {
             if (row == selected) return;
             selected = row;
             sounds.Play(Sfx.Thump, 0.4f, 1.5f);
-            ShowSelection();
+            ShowRows();
         }
 
-        void ShowSelection()
+        void ShowRows()
         {
-            for (int i = 0; i < rows.Length; i++) rows[i].EnableInClassList("menu__row--selected", i == selected);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                ShowIf(rows[i], i < entries.Length);
+                if (i >= entries.Length) continue;
+                rows[i].text = entries[i].text;
+                rows[i].EnableInClassList("menu__row--selected", i == selected);
+            }
         }
 
         void Run(int row)
         {
+            selected = row;
+            ShowRows();
             sounds.Play(Sfx.Pop, 0.7f);
-            actions[row]();
-            if (IsOpen != wasOpen || match.Phase == RoundPhase.Menu) Refresh();
-            Select(row);
+            entries[row].run();
         }
 
         void StartGame() => match.StartMatch();
@@ -147,6 +244,11 @@ namespace Trunkd
 
         void BackToMenu()
         {
+            if (match.IsOnline)
+            {
+                online.Leave();
+                return;
+            }
             match.SetPaused(false);
             match.OpenMenu();
         }
@@ -156,10 +258,11 @@ namespace Trunkd
             volumeStep = (volumeStep + 1) % volumeSteps.Length;
             AudioListener.volume = volumeSteps[volumeStep].volume;
             PlayerPrefs.SetInt(VolumeKey, volumeStep);
-            ShowVolume();
+            entries[selected].text = VolumeText;
+            ShowRows();
         }
 
-        void ShowVolume() => rows[1].text = $"TON: {volumeSteps[volumeStep].name}";
+        string VolumeText => $"TON: {volumeSteps[volumeStep].name}";
 
         static void Quit()
         {

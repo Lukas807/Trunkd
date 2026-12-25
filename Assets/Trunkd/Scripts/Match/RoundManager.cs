@@ -1,8 +1,12 @@
+using System;
 using UnityEngine;
 
 namespace Trunkd
 {
     public enum RoundPhase { Menu, Countdown, Playing, HitMoment, RoundOver, MatchOver }
+
+    /// <summary>Local: beide an diesem PC. Host: rechnet online für beide. Guest: folgt dem Host.</summary>
+    public enum MatchRole { Local, Host, Guest }
 
     /// <summary>Steuert den Ablauf: Menü, Countdown, Runde, Treffer-Moment, Ergebnis, nächste Runde, Matchende, Revanche.</summary>
     public sealed class RoundManager : MonoBehaviour
@@ -10,6 +14,8 @@ namespace Trunkd
         const int Nobody = -1;
         const float RematchLock = 1f;
         const float SkipLock = 0.25f;
+        /// <summary>So lange darf beim Gast die Treffer-Szene noch zu Ende laufen, wenn der Gastgeber schon fertig ist.</summary>
+        const float SequenceGrace = 0.4f;
 
         [SerializeField] MatchRules rules;
         [SerializeField] CarController[] cars = new CarController[2];
@@ -22,7 +28,15 @@ namespace Trunkd
         float phaseTime;
         int pendingAttacker = Nobody;
         float pendingTime;
+        int setup;
+        int attackerOfHit = Nobody;
+        float resultWaitsSince;
 
+        /// <summary>Der Gast möchte die Treffer-Szene überspringen oder eine Revanche.</summary>
+        public event Action ContinueRequested;
+
+        public MatchRole Role { get; private set; }
+        public bool IsOnline => Role != MatchRole.Local;
         public MatchRules Rules => rules;
         public bool IsPaused { get; private set; }
         /// <summary>Im Treffer-Moment nicht, weil dort Start die Szene überspringt.</summary>
@@ -60,6 +74,7 @@ namespace Trunkd
 
         public void OpenMenu()
         {
+            hitSequence.Skip();
             ResetMatch();
             Enter(RoundPhase.Menu);
         }
@@ -68,6 +83,12 @@ namespace Trunkd
         {
             if (paused == IsPaused) return;
             IsPaused = paused;
+            if (IsOnline)
+            {
+                // Der andere spielt weiter: Das Menü liegt nur darüber, das eigene Auto rollt aus.
+                UpdateDriving();
+                return;
+            }
             if (paused) timeScaleBeforePause = Time.timeScale;
             Time.timeScale = paused ? 0f : timeScaleBeforePause;
         }
@@ -76,6 +97,21 @@ namespace Trunkd
         {
             ResetMatch();
             Enter(RoundPhase.Countdown);
+        }
+
+        public void StartOnlineMatch(MatchRole role)
+        {
+            Role = role;
+            input.IsOnline = true;
+            StartMatch();
+        }
+
+        public void EndOnlineMatch()
+        {
+            SetPaused(false);
+            Role = MatchRole.Local;
+            input.IsOnline = false;
+            OpenMenu();
         }
 
         void ResetMatch()
@@ -88,11 +124,13 @@ namespace Trunkd
 
         void ResetRound()
         {
+            setup++;
+            attackerOfHit = Nobody;
             RoundTime = 0f;
             RoundWinner = Nobody;
             pendingAttacker = Nobody;
             arena.SetProgress(0f);
-            respawner.enabled = true;
+            respawner.enabled = Role != MatchRole.Guest;
             respawner.PlaceAtStart();
         }
 
@@ -100,14 +138,24 @@ namespace Trunkd
         {
             Phase = phase;
             phaseTime = 0f;
-            input.DrivingEnabled = phase == RoundPhase.Playing;
-            hits.enabled = phase == RoundPhase.Playing;
+            UpdateDriving();
+            hits.enabled = phase == RoundPhase.Playing && Role != MatchRole.Guest;
         }
+
+        void UpdateDriving() => input.DrivingEnabled = Phase == RoundPhase.Playing && !(IsOnline && IsPaused);
 
         void Update()
         {
-            if (IsPaused) return;
+            if (IsPaused && !IsOnline) return;
             phaseTime += Phase == RoundPhase.HitMoment ? Time.unscaledDeltaTime : Time.deltaTime;
+            if (Role == MatchRole.Guest)
+            {
+                if (Phase == RoundPhase.Playing) AdvanceRound();
+                if (WantsToContinue) ContinueRequested?.Invoke();
+                return;
+            }
+
+            if (WantsToContinue) Continue();
             switch (Phase)
             {
                 case RoundPhase.Countdown when CountdownLeft <= 0f:
@@ -117,7 +165,6 @@ namespace Trunkd
                     UpdatePlaying();
                     break;
                 case RoundPhase.HitMoment:
-                    if (phaseTime >= SkipLock && input.SkipPressed) hitSequence.Skip();
                     if (!hitSequence.IsPlaying) ShowResult();
                     break;
                 case RoundPhase.RoundOver when phaseTime >= rules.resultTime:
@@ -126,17 +173,32 @@ namespace Trunkd
                     ResetRound();
                     Enter(RoundPhase.Countdown);
                     break;
-                case RoundPhase.MatchOver when phaseTime >= RematchLock && input.ConfirmPressed:
-                    StartMatch();
-                    break;
             }
+        }
+
+        bool WantsToContinue => !IsPaused && (Phase switch
+        {
+            RoundPhase.HitMoment => phaseTime >= SkipLock && input.SkipPressed,
+            RoundPhase.MatchOver => phaseTime >= RematchLock && input.ConfirmPressed,
+            _ => false
+        });
+
+        /// <summary>Überspringt die Treffer-Szene oder startet nach dem Match die Revanche.</summary>
+        public void Continue()
+        {
+            if (Phase == RoundPhase.HitMoment) hitSequence.Skip();
+            else if (Phase == RoundPhase.MatchOver) StartMatch();
+        }
+
+        void AdvanceRound()
+        {
+            RoundTime += Time.deltaTime;
+            arena.SetProgress((RoundTime - rules.shrinkAfter) / rules.shrinkDuration);
         }
 
         void UpdatePlaying()
         {
-            RoundTime += Time.deltaTime;
-            arena.SetProgress((RoundTime - rules.shrinkAfter) / rules.shrinkDuration);
-
+            AdvanceRound();
             if (pendingAttacker == Nobody) return;
             pendingTime += Time.deltaTime;
             if (pendingTime > rules.tieWindow) DecideRound(pendingAttacker);
@@ -160,6 +222,7 @@ namespace Trunkd
         void DecideRound(int attacker)
         {
             RoundWinner = rules.WinnerOfHit(attacker);
+            attackerOfHit = attacker;
             respawner.enabled = false;
             Enter(RoundPhase.HitMoment);
             hitSequence.Play(cars[attacker], cars[1 - attacker]);
@@ -169,6 +232,68 @@ namespace Trunkd
         {
             Score.AddRound(RoundWinner);
             Enter(Score.IsDecided ? RoundPhase.MatchOver : RoundPhase.RoundOver);
+        }
+
+        // ---------- Online ----------
+
+        /// <summary>Alles, was der Gast über den Ablauf wissen muss.</summary>
+        public MatchState State => new MatchState
+        {
+            Setup = setup,
+            Phase = Phase,
+            PhaseTime = phaseTime,
+            RoundTime = RoundTime,
+            RoundNumber = (byte)RoundNumber,
+            RoundWinner = (sbyte)RoundWinner,
+            Attacker = (sbyte)attackerOfHit,
+            ScoreOne = (byte)Score.RoundsOf(0),
+            ScoreTwo = (byte)Score.RoundsOf(1),
+            Replay = replay
+        };
+
+        /// <summary>Bringt den Gast auf den Stand des Gastgebers. Darf beliebig oft mit demselben Stand kommen.</summary>
+        public void Follow(MatchState host)
+        {
+            if (Role != MatchRole.Guest) return;
+            if (host.Setup != setup) FollowNewRound(host);
+
+            switch (host.Phase)
+            {
+                case RoundPhase.HitMoment when Phase != RoundPhase.HitMoment:
+                    DecideRound(host.Attacker);
+                    break;
+                case RoundPhase.RoundOver or RoundPhase.MatchOver when Phase != host.Phase:
+                    if (hitSequence.IsPlaying && !WaitedForSequence()) return;
+                    hitSequence.Skip();
+                    RoundWinner = host.RoundWinner;
+                    Score.Set(host.ScoreOne, host.ScoreTwo);
+                    Enter(host.Phase);
+                    break;
+                case RoundPhase.Countdown or RoundPhase.Playing:
+                    if (Phase != host.Phase) Enter(host.Phase);
+                    // Nur vorwärts, damit Uhr und Countdown nicht zurückspringen.
+                    phaseTime = Mathf.Max(phaseTime, host.PhaseTime);
+                    RoundTime = Mathf.Max(RoundTime, host.RoundTime);
+                    break;
+            }
+        }
+
+        void FollowNewRound(MatchState host)
+        {
+            hitSequence.Skip();
+            Score.Set(host.ScoreOne, host.ScoreTwo);
+            RoundNumber = host.RoundNumber;
+            replay = host.Replay;
+            ResetRound();
+            setup = host.Setup;
+            resultWaitsSince = 0f;
+            Enter(RoundPhase.Countdown);
+        }
+
+        bool WaitedForSequence()
+        {
+            if (resultWaitsSince <= 0f) resultWaitsSince = Time.unscaledTime;
+            return Time.unscaledTime - resultWaitsSince > SequenceGrace;
         }
     }
 }

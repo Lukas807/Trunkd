@@ -11,6 +11,10 @@
         </ui:VisualElement>
         <ui:Label name="heading" text="PAUSE" class="menu__heading" picking-mode="Ignore" />
         <ui:VisualElement class="menu__rows" picking-mode="Ignore">
+            <ui:Label name="status" class="menu__status" picking-mode="Ignore" />
+            <ui:Label name="code" class="menu__code" picking-mode="Ignore" />
+            <ui:TextField name="code-field" class="menu__field" max-length="8" />
+            <ui:Label class="menu__row" />
             <ui:Label class="menu__row" />
             <ui:Label class="menu__row" />
             <ui:Label class="menu__row" />

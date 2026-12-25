@@ -15,6 +15,7 @@ namespace Trunkd
         readonly GamepadSeats seats = new GamepadSeats();
         PlayerActions[] players;
         InputAction confirm;
+        InputAction submit;
         InputAction skip;
         InputAction pause;
         InputAction menuUp;
@@ -24,8 +25,26 @@ namespace Trunkd
         /// <summary>Aus = beide Autos bekommen weder Gas noch Lenkung, z. B. im Countdown.</summary>
         public bool DrivingEnabled { get; set; } = true;
 
+        /// <summary>Online: Beide Tastenhälften und alle Gamepads steuern dasselbe Auto, die Eingaben verteilt OnlineMatch.</summary>
+        public bool IsOnline { get; set; }
+
+        public DriveInput ReadAnyone()
+        {
+            if (!DrivingEnabled) return default;
+            float throttle = 0f, steer = 0f;
+            foreach (PlayerActions player in players)
+            {
+                throttle += player.Throttle.ReadValue<float>();
+                steer += player.Steer.ReadValue<float>();
+            }
+            return new DriveInput(throttle, steer);
+        }
+
         /// <summary>Enter, Leertaste oder Start/A auf einem beliebigen Gamepad.</summary>
         public bool ConfirmPressed => confirm.WasPressedThisFrame();
+
+        /// <summary>Nur Enter oder A, weil die Leertaste in ein Textfeld gehört.</summary>
+        public bool SubmitPressed => submit.WasPressedThisFrame();
 
         /// <summary>Wie Bestätigen, aber ohne A: Das ist auf dem Gamepad das Gaspedal und würde versehentlich überspringen.</summary>
         public bool SkipPressed => skip.WasPressedThisFrame();
@@ -45,12 +64,13 @@ namespace Trunkd
             };
             confirm = Button("Confirm", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
                 "<Gamepad>/start", "<Gamepad>/buttonSouth");
+            submit = Button("Submit", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Gamepad>/start", "<Gamepad>/buttonSouth");
             skip = Button("Skip", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
                 "<Gamepad>/start", "<Gamepad>/buttonNorth");
             pause = Button("Pause", "<Keyboard>/escape", "<Gamepad>/start");
             menuUp = Button("MenuUp", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "<Gamepad>/leftStick/up");
             menuDown = Button("MenuDown", "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/dpad/down", "<Gamepad>/leftStick/down");
-            buttons = new[] { confirm, skip, pause, menuUp, menuDown };
+            buttons = new[] { confirm, submit, skip, pause, menuUp, menuDown };
         }
 
         static InputAction Button(string name, params string[] paths)
@@ -84,6 +104,7 @@ namespace Trunkd
 
         void Update()
         {
+            if (IsOnline) return;
             for (int i = 0; i < cars.Length; i++)
             {
                 if (DrivingEnabled)

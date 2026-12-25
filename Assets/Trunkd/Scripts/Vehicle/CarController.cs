@@ -36,7 +36,11 @@ namespace Trunkd
 
         public CarTuning Tuning => tuning;
         public Rigidbody Body => body;
+        public float Throttle => throttle;
         public float Steer => steer;
+        /// <summary>So viele Sekunden fehlen nach einem Rempler noch Grip und Antrieb.</summary>
+        public float StunLeft => stunLeft;
+        public Motion Motion => new Motion(body.position, body.rotation, body.linearVelocity, body.angularVelocity);
         public bool IsGrounded => groundedWheels > 0;
         public float ForwardSpeed => Vector3.Dot(body.linearVelocity, transform.forward);
         public float SidewaysSpeed => Vector3.Dot(body.linearVelocity, transform.right);
@@ -64,6 +68,22 @@ namespace Trunkd
         {
             body.AddForce(velocityChange, ForceMode.VelocityChange);
             stunLeft = tuning.bumpStun;
+        }
+
+        /// <summary>Verschiebt Lage und Bewegung um einen Unterschied, ohne das Fahren zu unterbrechen.</summary>
+        public void Nudge(Motion change)
+        {
+            Motion corrected = Motion + change;
+            body.position = corrected.Position;
+            body.rotation = corrected.Rotation;
+            body.linearVelocity = corrected.Velocity;
+            body.angularVelocity = corrected.Spin;
+        }
+
+        /// <summary>Übernimmt die Rempler-Zeit vom Gastgeber, wenn sie spürbar abweicht.</summary>
+        public void MatchStun(float seconds)
+        {
+            if (Mathf.Abs(stunLeft - Mathf.Max(0f, seconds)) > 0.05f) stunLeft = Mathf.Max(0f, seconds);
         }
 
         /// <summary>Setzt das Auto stehend und ohne Restschwung an eine neue Stelle.</summary>

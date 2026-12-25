@@ -1,6 +1,12 @@
 {
     "name": "Trunkd.Runtime",
     "rootNamespace": "Trunkd",
-    "references": ["Unity.InputSystem"],
+    "references": [
+        "Unity.InputSystem",
+        "Unity.Netcode.Runtime",
+        "Unity.Services.Core",
+        "Unity.Services.Authentication",
+        "Unity.Services.Multiplayer"
+    ],
     "autoReferenced": true
 }
