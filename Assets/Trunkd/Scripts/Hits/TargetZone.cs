@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Legt am Auto fest, wo die Trefferfläche ist (beide Seiten hinten) und was als Front gilt.</summary>
+    /// <summary>Legt am Auto fest, wo die Trefferfläche ist (beide Seiten hinten) und womit es selbst treffen kann (Front und Heck).</summary>
     public sealed class TargetZone : MonoBehaviour
     {
         [Tooltip("Alles hinter dieser Stelle gehört zum hinteren Bereich. 0 = Fahrzeugmitte, Heck liegt bei -1,8.")]
@@ -11,8 +11,11 @@ namespace Trunkd
         [SerializeField] float sideStartsAt = 0.55f;
         [Tooltip("Alles vor dieser Stelle gilt als Front. Die Nase liegt bei 1,55.")]
         [SerializeField] float frontStartsAt = 1f;
+        [Tooltip("Alles hinter dieser Stelle gilt als Heck. Das Ende liegt bei -1,8.")]
+        [SerializeField] float tailStartsAt = -1.4f;
 
         public bool IsFront(Vector3 worldPoint) => transform.InverseTransformPoint(worldPoint).z >= frontStartsAt;
+        public bool IsTail(Vector3 worldPoint) => transform.InverseTransformPoint(worldPoint).z <= tailStartsAt;
 
         /// <param name="inward">Richtung von der getroffenen Seite ins Auto hinein.</param>
         public bool IsRearSide(Vector3 worldPoint, out Vector3 inward)

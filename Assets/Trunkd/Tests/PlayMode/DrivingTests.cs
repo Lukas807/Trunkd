@@ -62,7 +62,9 @@ namespace Trunkd.Tests
         {
             one.SetInput(-1f, 0f);
             yield return Seconds(0.3f);
-            Assert.Less(one.ForwardSpeed, -5f);
+            Assert.Less(one.ForwardSpeed, -8f);
+            yield return Seconds(0.3f);
+            Assert.AreEqual(-one.Tuning.maxSpeed, one.ForwardSpeed, 1f, "Rückwärts soll so schnell sein wie vorwärts.");
         }
 
         [UnityTest]

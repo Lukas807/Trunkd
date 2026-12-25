@@ -16,6 +16,7 @@
             <ui:Label name="banner" class="banner" picking-mode="Ignore" />
             <ui:Label name="subline" class="subline" picking-mode="Ignore" />
         </ui:VisualElement>
+        <ui:Label name="skip-hint" text="Überspringen: Leertaste oder Start / Y" class="hint skip-hint hidden" picking-mode="Ignore" />
         <ui:VisualElement name="intro" class="intro hidden" picking-mode="Ignore">
             <ui:Label name="goal" class="goal" />
             <ui:VisualElement class="controls">

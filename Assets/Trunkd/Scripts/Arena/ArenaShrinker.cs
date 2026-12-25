@@ -11,12 +11,19 @@ namespace Trunkd
         [Tooltip("Wird nur verschoben: Prellböcke.")]
         [SerializeField] Transform[] moved;
 
+        [Tooltip("Radius der vollen Plattform in Metern.")]
+        [SerializeField] float fullRadius = 16f;
+
         Vector3[] fullPositions;
 
         /// <summary>Aktuelle Größe, 1 = volle Arena.</summary>
         public float Size { get; private set; } = 1f;
 
         void Awake() => fullPositions = System.Array.ConvertAll(moved, part => part.localPosition);
+
+        /// <summary>Nächster Punkt auf dem Boden, der mindestens <paramref name="margin"/> Meter vom Rand entfernt ist.</summary>
+        public Vector3 ClampInside(Vector3 position, float margin) =>
+            Vector3.ClampMagnitude(new Vector3(position.x, 0f, position.z), fullRadius * Size - margin);
 
         /// <param name="progress">0 = volle Größe, 1 = kleinste Größe</param>
         public void SetProgress(float progress)

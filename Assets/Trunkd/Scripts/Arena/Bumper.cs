@@ -11,6 +11,9 @@ namespace Trunkd
         [SerializeField] Transform visual;
         [SerializeField] float popScale = 0.3f;
 
+        /// <summary>Ein Auto ist abgeprallt.</summary>
+        public event System.Action Popped;
+
         Vector3 restScale;
         float pop;
 
@@ -33,6 +36,7 @@ namespace Trunkd
             float alreadyLeaving = Mathf.Max(0f, Vector3.Dot(car.Body.linearVelocity, away));
             car.Knock(away * Mathf.Max(0f, launchSpeed - alreadyLeaving) + Vector3.up * launchLift);
             pop = 1f;
+            Popped?.Invoke();
         }
     }
 }

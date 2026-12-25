@@ -124,8 +124,8 @@ public static class BuildScene
         PhysicsMaterial slippery = LoadOrCreateSlippery();
         Box(car, slippery, new Vector3(0f, 0.62f, 0.4f), new Vector3(1.25f, 0.65f, 2.3f));
         Box(car, slippery, new Vector3(0f, 1.15f, -0.05f), new Vector3(1.1f, 0.5f, 1.1f));
-        Box(car, slippery, new Vector3(-0.99f, 0.8f, -1.25f), new Vector3(0.14f, 0.9f, 1.1f));
-        Box(car, slippery, new Vector3(0.99f, 0.8f, -1.25f), new Vector3(0.14f, 0.9f, 1.1f));
+        // Der Kofferraum ist zum Rammen massiv, sonst greifen seine dünnen Wände am Gegner vorbei.
+        Box(car, slippery, new Vector3(0f, 0.8f, -1.25f), new Vector3(2.12f, 0.9f, 1.1f));
 
         var controller = car.AddComponent<CarController>();
         Transform mounts = Child(car.transform, "WheelMounts", Vector3.zero);
@@ -160,6 +160,10 @@ public static class BuildScene
 
         Set(car.AddComponent<CarShield>(), "visual", visual.gameObject);
         car.AddComponent<TargetZone>();
+        var pose = car.AddComponent<CarPose>();
+        Set(pose, "visual", visual);
+        Set(pose, "lid", bodyRoot.Find("Trunk/Lid"));
+        Set(pose, "trunkSpot", Child(car.transform, "TrunkSpot", new Vector3(0f, 0.45f, -1.25f)));
 
         GameObject prefab = PrefabUtility.SaveAsPrefabAsset(car, PrefabPath);
         Object.DestroyImmediate(car);
@@ -195,6 +199,7 @@ public static class BuildScene
         lid.localRotation = Quaternion.Euler(68f, 0f, 0f);
         Shape(PrimitiveType.Cube, lid, "Paint_Lid", new Vector3(0f, 0.04f, -0.55f), new Vector3(1.9f, 0.08f, 1.1f), "PlayerOne");
         Shape(PrimitiveType.Cube, lid, "Lid_Inside", new Vector3(0f, -0.03f, -0.55f), new Vector3(1.78f, 0.06f, 1.0f), "TrunkInside");
+        Shape(PrimitiveType.Cube, lid, "Paint_LidBack", new Vector3(0f, -0.3f, -1.08f), new Vector3(1.8f, 0.7f, 0.07f), "PlayerOne");
     }
 
     static PhysicsMaterial LoadOrCreateSlippery()
@@ -255,10 +260,128 @@ public static class BuildScene
 
         BuildHud(match);
 
-        BuildCamera(one.transform, two.transform);
+        PartyCamera view = BuildCamera(one.transform, two.transform);
+        GameSounds sounds = BuildSounds(match, cars, bumpers);
+        var sequence = systems.AddComponent<HitSequence>();
+        Set(sequence, "view", view);
+        Set(sequence, "sounds", sounds);
+        Set(sequence, "arena", shrinker);
+        Set(sequence, "confetti", BuildConfetti());
+        Set(sequence, "puff", BuildPuff());
+        Set(match, "hitSequence", sequence);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+    }
+
+    static GameSounds BuildSounds(RoundManager match, Object[] cars, Object[] bumpers)
+    {
+        var go = new GameObject("Sounds");
+        var source = go.AddComponent<AudioSource>();
+        source.playOnAwake = false;
+        source.spatialBlend = 0f;
+        var sounds = go.AddComponent<GameSounds>();
+        Set(sounds, "clips", System.Array.ConvertAll(System.Enum.GetNames(typeof(Sfx)),
+            name => (Object)AssetDatabase.LoadAssetAtPath<AudioClip>($"{Root}/Audio/{name}.wav")));
+        Set(sounds, "match", match);
+        Set(sounds, "cars", cars);
+        Set(sounds, "bumpers", System.Array.ConvertAll(bumpers, b => (Object)((Transform)b).GetComponent<Bumper>()));
+        return sounds;
+    }
+
+    static ParticleSystem BuildConfetti()
+    {
+        ParticleSystem particles = NewParticles("Confetti", "Confetti", PrimitiveMesh(PrimitiveType.Quad));
+        ParticleSystem.MainModule main = particles.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(1.8f, 3.2f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 28f);
+        main.startSize3D = true;
+        main.startSizeX = new ParticleSystem.MinMaxCurve(0.18f, 0.34f);
+        main.startSizeY = new ParticleSystem.MinMaxCurve(0.28f, 0.55f);
+        main.startSizeZ = 1f;
+        main.startRotation3D = true;
+        var anyTurn = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.startRotationX = main.startRotationY = main.startRotationZ = anyTurn;
+        main.gravityModifier = 0.45f;
+        main.maxParticles = 800;
+
+        Color[] colors = { Palette.PlayerOne, Palette.PlayerTwo, Palette.Target, Palette.Bumper, Palette.Edge };
+        var gradient = new Gradient { mode = GradientMode.Fixed };
+        gradient.SetKeys(System.Array.ConvertAll(colors, c => new GradientColorKey(c, (System.Array.IndexOf(colors, c) + 1f) / colors.Length)),
+            new[] { new GradientAlphaKey(1f, 0f) });
+        main.startColor = new ParticleSystem.MinMaxGradient(gradient) { mode = ParticleSystemGradientMode.RandomColor };
+
+        Burst(particles, 450, ParticleSystemShapeType.Cone, 48f, 0.5f);
+        ParticleSystem.LimitVelocityOverLifetimeModule drag = particles.limitVelocityOverLifetime;
+        drag.enabled = true;
+        drag.limit = 100f;
+        drag.drag = 1.3f;
+        drag.multiplyDragByParticleSize = false;
+        drag.multiplyDragByParticleVelocity = false;
+        ParticleSystem.RotationOverLifetimeModule spin = particles.rotationOverLifetime;
+        spin.enabled = true;
+        spin.separateAxes = true;
+        spin.x = spin.y = spin.z = new ParticleSystem.MinMaxCurve(-7f, 7f);
+        ShrinkAtEnd(particles, 0.75f);
+        return particles;
+    }
+
+    static ParticleSystem BuildPuff()
+    {
+        ParticleSystem particles = NewParticles("Puff", "Puff", PrimitiveMesh(PrimitiveType.Sphere));
+        ParticleSystem.MainModule main = particles.main;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(0.3f, 0.6f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 7f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.3f, 0.8f);
+        main.startColor = Palette.Edge;
+        Burst(particles, 22, ParticleSystemShapeType.Sphere, 0f, 0.6f);
+        ShrinkAtEnd(particles, 0.1f);
+        return particles;
+    }
+
+    static ParticleSystem NewParticles(string name, string material, Mesh mesh)
+    {
+        var go = new GameObject(name);
+        go.transform.rotation = Quaternion.Euler(-90f, 0f, 0f);
+        var particles = go.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = particles.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+
+        string path = $"{Root}/Materials/{material}.mat";
+        var look = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (look == null)
+        {
+            look = new Material(Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            look.SetFloat("_Cull", (float)CullMode.Off);
+            AssetDatabase.CreateAsset(look, path);
+        }
+        var renderer = go.GetComponent<ParticleSystemRenderer>();
+        renderer.renderMode = ParticleSystemRenderMode.Mesh;
+        renderer.mesh = mesh;
+        renderer.alignment = ParticleSystemRenderSpace.World;
+        renderer.sharedMaterial = look;
+        return particles;
+    }
+
+    static void Burst(ParticleSystem particles, short count, ParticleSystemShapeType form, float angle, float radius)
+    {
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.rateOverTime = 0f;
+        emission.SetBursts(new[] { new ParticleSystem.Burst(0f, count) });
+        ParticleSystem.ShapeModule shape = particles.shape;
+        shape.shapeType = form;
+        shape.angle = angle;
+        shape.radius = radius;
+    }
+
+    static void ShrinkAtEnd(ParticleSystem particles, float startsAt)
+    {
+        ParticleSystem.SizeOverLifetimeModule size = particles.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f,
+            new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(startsAt, 1f, 0f, 0f), new Keyframe(1f, 0f)));
     }
 
     static void BuildHud(RoundManager match)
@@ -377,7 +500,7 @@ public static class BuildScene
         return car;
     }
 
-    static void BuildCamera(Transform one, Transform two)
+    static PartyCamera BuildCamera(Transform one, Transform two)
     {
         var go = new GameObject("Main Camera") { tag = "MainCamera" };
         var camera = go.AddComponent<Camera>();
@@ -391,11 +514,13 @@ public static class BuildScene
         data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
         go.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
         go.transform.position = -go.transform.forward * 36f;
-        Set(go.AddComponent<PartyCamera>(), "targets", one, two);
+        var party = go.AddComponent<PartyCamera>();
+        Set(party, "targets", one, two);
 
         var volume = new GameObject("Look").AddComponent<Volume>();
         volume.isGlobal = true;
         volume.sharedProfile = LoadOrCreateLook();
+        return party;
     }
 
     static VolumeProfile LoadOrCreateLook()

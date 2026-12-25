@@ -19,10 +19,12 @@ namespace Trunkd
         [Min(1)] public int roundsToWin = 3;
 
         [Header("Treffer")]
-        [Tooltip("Mindesttempo in m/s, mit dem das Auto vorwärts auftreffen muss.")]
+        [Tooltip("Mindesttempo in m/s, mit dem das Auto auftreffen muss.")]
         [Min(0f)] public float minHitSpeed = 5f;
         [Tooltip("So viele Grad darf der Aufprall von genau seitlich abweichen. 0 = exakt im rechten Winkel, höher = leichter.")]
         [Range(5f, 90f)] public float maxHitAngle = 60f;
+        [Tooltip("An: Auch rückwärts mit dem Heck gerammt zählt. Aus: nur mit der Front.")]
+        public bool reverseHitsCount = true;
         [Tooltip("Treffen beide innerhalb dieser Sekunden, wird die Runde wiederholt.")]
         [Min(0f)] public float tieWindow = 0.15f;
 

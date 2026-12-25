@@ -36,6 +36,7 @@ namespace Trunkd.Tests
         CarController two;
         MatchHud hud;
         WinnerRule originalRule;
+        bool originalReverse;
 
         IEnumerator StartGame()
         {
@@ -45,6 +46,7 @@ namespace Trunkd.Tests
             match = Object.FindAnyObjectByType<RoundManager>();
             hud = Object.FindAnyObjectByType<MatchHud>();
             originalRule = match.Rules.winnerRule;
+            originalReverse = match.Rules.reverseHitsCount;
             match.Rules.winnerRule = WinnerRule.DriverWins;
             one = GameObject.Find("Car Player 1").GetComponent<CarController>();
             two = GameObject.Find("Car Player 2").GetComponent<CarController>();
@@ -55,7 +57,11 @@ namespace Trunkd.Tests
         public override void TearDown()
         {
             Time.timeScale = 1f;
-            if (match != null) match.Rules.winnerRule = originalRule;
+            if (match != null)
+            {
+                match.Rules.winnerRule = originalRule;
+                match.Rules.reverseHitsCount = originalReverse;
+            }
             base.TearDown();
         }
 
@@ -74,7 +80,7 @@ namespace Trunkd.Tests
         /// <summary>Spieler 1 fährt aus dem angegebenen Versatz auf den stehenden Spieler 2 zu, der nach Norden zeigt.</summary>
         IEnumerator DriveAt(Vector3 offset, float heading, float seconds, Key key = Key.W)
         {
-            yield return Until(RoundPhase.Playing);
+            yield return Until(RoundPhase.Playing, 15f);
             two.ResetTo(VictimSpot, Quaternion.identity);
             one.ResetTo(VictimSpot + offset, Quaternion.Euler(0f, heading, 0f));
             Hold(key);
@@ -82,7 +88,19 @@ namespace Trunkd.Tests
             Hold();
         }
 
-        IEnumerator ScoreForPlayerOne() => DriveAt(new Vector3(-7f, 0f, -1.2f), 90f, 1.5f);
+        IEnumerator HitRearSide() => DriveAt(new Vector3(-7f, 0f, -1.2f), 90f, 1.5f);
+
+        /// <summary>Treffer landen und die ganze Treffer-Szene abwarten.</summary>
+        IEnumerator ScoreForPlayerOne()
+        {
+            yield return HitRearSide();
+            Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
+            for (float t = 0f; match.Phase == RoundPhase.HitMoment; t += Time.unscaledDeltaTime)
+            {
+                Assert.Less(t, 8f, "Treffer-Szene endet nicht.");
+                yield return null;
+            }
+        }
 
         [UnityTest]
         public IEnumerator NoControlDuringCountdown()
@@ -158,11 +176,77 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator Reversing_DoesNotCount()
+        public IEnumerator ReverseHit_CountsOnlyWhenTheRuleAllowsIt()
         {
             yield return StartGame();
-            yield return DriveAt(new Vector3(-7f, 0f, -1.2f), 270f, 1.2f, Key.S); // rückwärts in die Seite
-            Assert.AreEqual(RoundPhase.Playing, match.Phase);
+            Vector3 left = new Vector3(-7f, 0f, -1.2f);
+            match.Rules.reverseHitsCount = false;
+            yield return DriveAt(left, 270f, 1.2f, Key.S);
+            Assert.AreEqual(RoundPhase.Playing, match.Phase, "ausgeschaltet");
+            match.Rules.reverseHitsCount = true;
+            yield return DriveAt(left, 270f, 1.2f, Key.S);
+            Assert.AreEqual(RoundPhase.HitMoment, match.Phase, "eingeschaltet");
+        }
+
+        [UnityTest]
+        public IEnumerator HitMoment_PlaysAllSteps_AndLeavesEverythingClean()
+        {
+            yield return StartGame();
+            float normalTime = Time.timeScale;
+            yield return HitRearSide();
+            var sequence = Object.FindAnyObjectByType<HitSequence>();
+            var driver = one.GetComponent<CarPose>();
+            var victim = two.GetComponent<CarPose>();
+            bool slowMotion = false, tiny = false, inTrunk = false, swollen = false, exploded = false;
+            while (match.Phase == RoundPhase.HitMoment)
+            {
+                slowMotion |= Time.timeScale < normalTime * 0.5f;
+                tiny |= driver.Scale.x < 0.4f;
+                inTrunk |= !exploded && driver.Scale.x < 0.4f && Vector3.Distance(one.transform.position, victim.TrunkPosition) < 0.05f;
+                swollen |= victim.Scale.x > 1.2f;
+                exploded |= sequence.HasExploded;
+                Assert.AreEqual(0, match.Score.RoundsOf(0), "Punkt darf erst nach der Szene erscheinen.");
+                yield return null;
+            }
+            Assert.IsTrue(slowMotion && tiny && inTrunk && swollen && exploded,
+                $"Zeitlupe {slowMotion}, klein {tiny}, im Kofferraum {inTrunk}, ausgebeult {swollen}, Explosion {exploded}");
+            AssertClean(normalTime);
+            yield return new WaitForSeconds(1f);
+            Assert.Greater(new Vector2(two.transform.position.x, two.transform.position.z).magnitude, 16f, "Getroffenes Auto ist nicht weggeflogen.");
+            yield return Until(RoundPhase.Playing);
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(one.IsGrounded && two.IsGrounded);
+        }
+
+        [UnityTest]
+        public IEnumerator HitMoment_CanBeSkippedAtAnyTime([Values(0.3f, 0.7f, 1.2f, 2f, 2.8f)] float moment)
+        {
+            yield return StartGame();
+            Time.timeScale = 1f;
+            yield return Until(RoundPhase.Playing);
+            yield return HitRearSide();
+            yield return new WaitForSecondsRealtime(moment);
+            Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
+            Hold(Key.Space);
+            yield return null;
+            yield return null;
+            Hold();
+            Assert.AreEqual(RoundPhase.RoundOver, match.Phase);
+            Assert.AreEqual(1, match.Score.RoundsOf(0));
+            AssertClean(1f);
+            yield return new WaitForSeconds(0.3f);
+            Assert.IsTrue(one.IsGrounded, "Fahrer steht nicht auf der Arena.");
+        }
+
+        void AssertClean(float timeScale)
+        {
+            Assert.AreEqual(timeScale, Time.timeScale, "Zeitlupe hängt.");
+            foreach (CarController car in new[] { one, two })
+            {
+                Assert.AreEqual(Vector3.one, car.GetComponent<CarPose>().Scale, car.name);
+                Assert.IsFalse(car.Body.isKinematic, car.name);
+            }
+            Assert.IsTrue(one.Body.detectCollisions);
         }
 
         [UnityTest]
@@ -179,7 +263,7 @@ namespace Trunkd.Tests
             yield return StartGame();
             yield return Until(RoundPhase.Playing);
             two.GetComponent<CarShield>().Protect(5f);
-            yield return ScoreForPlayerOne();
+            yield return HitRearSide();
             Assert.AreEqual(RoundPhase.Playing, match.Phase);
         }
 
@@ -217,6 +301,7 @@ namespace Trunkd.Tests
             match.ReportHit(1);
             yield return new WaitForSeconds(match.Rules.tieWindow + 0.2f);
             match.ReportHit(0);
+            Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
             Assert.AreEqual(1, match.RoundWinner);
         }
 

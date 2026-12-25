@@ -19,6 +19,7 @@ namespace Trunkd
         Label timer;
         Label banner;
         Label subline;
+        VisualElement skipHint;
         string shownBanner;
 
         public VisualElement Root { get; private set; }
@@ -31,7 +32,7 @@ namespace Trunkd
 
         void OnDisable() => panel.UnregisterUIReloadCallback(OnReload);
 
-        void OnReload(PanelRenderer _, VisualElement root)
+        void OnReload(PanelRenderer _, VisualElement root, int version)
         {
             Root = root;
             pips = new[] { root.Q("pips-one"), root.Q("pips-two") };
@@ -40,6 +41,7 @@ namespace Trunkd
             timer = root.Q<Label>("timer");
             banner = root.Q<Label>("banner");
             subline = root.Q<Label>("subline");
+            skipHint = root.Q("skip-hint");
             shownBanner = null;
         }
 
@@ -50,6 +52,7 @@ namespace Trunkd
             ShowTimer();
             ShowIntro();
             ShowMessage();
+            skipHint.EnableInClassList("hidden", match.Phase != RoundPhase.HitMoment);
         }
 
         void ShowPips(int player)
@@ -88,12 +91,13 @@ namespace Trunkd
                     Show("", "", -1);
                     break;
                 case RoundPhase.Countdown:
-                    float step = match.Rules.countdownTime / 3f;
-                    Show(Mathf.Clamp(Mathf.CeilToInt(match.CountdownLeft / step), 1, 3).ToString(),
-                        $"Runde {match.RoundNumber}", -1);
+                    Show(match.CountdownNumber.ToString(), $"Runde {match.RoundNumber}", -1);
                     break;
                 case RoundPhase.Playing:
                     Show(match.RoundTime < GoMessageTime ? "LOS!" : "", "", -1);
+                    break;
+                case RoundPhase.HitMoment:
+                    Show(match.IsExploding ? "TRUNK'D!" : "", "", -1);
                     break;
                 case RoundPhase.RoundOver when match.RoundWinner < 0:
                     Show("GLEICHZEITIG!", "Die Runde wird wiederholt", -1);

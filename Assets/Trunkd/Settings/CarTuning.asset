@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CarTuning
   m_EditorClassIdentifier: Trunkd.Runtime::Trunkd.CarTuning
   maxSpeed: 15
-  reverseSpeed: 8
+  reverseSpeed: 15
   acceleration: 38
   braking: 60
   coasting: 12

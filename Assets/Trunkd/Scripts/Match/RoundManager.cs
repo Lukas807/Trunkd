@@ -2,13 +2,14 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    public enum RoundPhase { Countdown, Playing, RoundOver, MatchOver }
+    public enum RoundPhase { Countdown, Playing, HitMoment, RoundOver, MatchOver }
 
-    /// <summary>Steuert den Ablauf: Countdown, Runde, Ergebnis, nächste Runde, Matchende, Revanche.</summary>
+    /// <summary>Steuert den Ablauf: Countdown, Runde, Treffer-Moment, Ergebnis, nächste Runde, Matchende, Revanche.</summary>
     public sealed class RoundManager : MonoBehaviour
     {
         const int Nobody = -1;
         const float RematchLock = 1f;
+        const float SkipLock = 0.25f;
 
         [SerializeField] MatchRules rules;
         [SerializeField] CarController[] cars = new CarController[2];
@@ -16,6 +17,7 @@ namespace Trunkd
         [SerializeField] HitDetector hits;
         [SerializeField] CarRespawner respawner;
         [SerializeField] ArenaShrinker arena;
+        [SerializeField] HitSequence hitSequence;
 
         float phaseTime;
         int pendingAttacker = Nobody;
@@ -31,6 +33,12 @@ namespace Trunkd
         public float RoundTime { get; private set; }
         public bool IsIntro => Phase == RoundPhase.Countdown && RoundNumber == 1 && phaseTime < IntroTime;
         public float CountdownLeft => IntroTime + rules.countdownTime - phaseTime;
+        /// <summary>3, 2, 1 im Countdown, sonst 0.</summary>
+        public int CountdownNumber => Phase != RoundPhase.Countdown || IsIntro
+            ? 0
+            : Mathf.Clamp(Mathf.CeilToInt(CountdownLeft / rules.countdownTime * 3f), 1, 3);
+        /// <summary>Der Kofferraum ist gerade explodiert.</summary>
+        public bool IsExploding => Phase == RoundPhase.HitMoment && hitSequence.HasExploded;
         public float TimeUntilShrink => Mathf.Max(0f, rules.shrinkAfter - RoundTime);
 
         float IntroTime => RoundNumber == 1 && Score.RoundsOf(0) + Score.RoundsOf(1) == 0 && !replay ? rules.introTime : 0f;
@@ -70,7 +78,7 @@ namespace Trunkd
 
         void Update()
         {
-            phaseTime += Time.deltaTime;
+            phaseTime += Phase == RoundPhase.HitMoment ? Time.unscaledDeltaTime : Time.deltaTime;
             switch (Phase)
             {
                 case RoundPhase.Countdown when CountdownLeft <= 0f:
@@ -78,6 +86,10 @@ namespace Trunkd
                     break;
                 case RoundPhase.Playing:
                     UpdatePlaying();
+                    break;
+                case RoundPhase.HitMoment:
+                    if (phaseTime >= SkipLock && input.SkipPressed) hitSequence.Skip();
+                    if (!hitSequence.IsPlaying) ShowResult();
                     break;
                 case RoundPhase.RoundOver when phaseTime >= rules.resultTime:
                     replay = RoundWinner == Nobody;
@@ -118,14 +130,15 @@ namespace Trunkd
         void DecideRound(int attacker)
         {
             RoundWinner = rules.WinnerOfHit(attacker);
-            Score.AddRound(RoundWinner);
             respawner.enabled = false;
-            FlingAway(attacker);
-            Enter(Score.IsDecided ? RoundPhase.MatchOver : RoundPhase.RoundOver);
+            Enter(RoundPhase.HitMoment);
+            hitSequence.Play(cars[attacker], cars[1 - attacker]);
         }
 
-        // Platzhalter bis Phase 3: Das getroffene Auto fliegt einfach weg.
-        void FlingAway(int attacker) =>
-            cars[1 - attacker].Knock(cars[attacker].transform.forward * 14f + Vector3.up * 11f);
+        void ShowResult()
+        {
+            Score.AddRound(RoundWinner);
+            Enter(Score.IsDecided ? RoundPhase.MatchOver : RoundPhase.RoundOver);
+        }
     }
 }

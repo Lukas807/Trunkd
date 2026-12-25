@@ -14,11 +14,11 @@ Kleines, chaotisches Party-Minispiel für zwei Spieler an einem Bildschirm: Ramm
 | Tastatur | W A S D | Pfeiltasten |
 | Gamepad | zweites angeschlossenes | erstes angeschlossenes |
 
-Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick oder Steuerkreuz zum Lenken. Die Tastatur funktioniert immer zusätzlich. Revanche nach dem Match: Enter, Leertaste oder Start/A.
+Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick oder Steuerkreuz zum Lenken. Die Tastatur funktioniert immer zusätzlich. Treffer-Szene überspringen: Enter, Leertaste oder Start/Y. Revanche nach dem Match: Enter, Leertaste oder Start/A.
 
 ## Regeln
 
-- Wer den Gegner mit der Front voran und mit Mindesttempo seitlich im hinteren Bereich (gelbe Fläche) rammt, gewinnt die Runde. Auffahren genau von hinten, Frontalcrashs und Streifen zählen nicht.
+- Wer den Gegner mit Mindesttempo, vorwärts oder rückwärts, seitlich im hinteren Bereich (gelbe Fläche) rammt, gewinnt die Runde. Auffahren genau von hinten, Frontalcrashs und Streifen zählen nicht.
 - Wer zuerst drei Runden hat, gewinnt das Match. Treffen beide gleichzeitig, wird die Runde wiederholt.
 - Abgestürzte Autos kommen nach 1,5 Sekunden zurück und sind kurz geschützt (sie blinken). Ein Absturz kostet keinen Punkt.
 - Nach 60 Sekunden schrumpft die Arena auf die Hälfte.
@@ -30,12 +30,15 @@ Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick 
 | `Vehicle` | Fahrphysik, Fahrwerte, Rad- und Karosseriebewegung |
 | `Input` | Tastatur und Gamepads den Spielern zuordnen |
 | `Hits` | Treffererkennung an den hinteren Seiten |
+| `Effects` | Treffer-Moment, Sounds |
 | `Match` | Regeln, Punktestand, Rundenablauf, HUD (Aussehen in `Assets/Trunkd/UI`) |
 | `Arena` | Prellböcke, Wiedereinsetzen nach Absturz, Schrumpfen |
 | `Camera` | Kamera, die beide Autos im Bild hält |
 | `Common` | Farbpalette |
 
 `Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nichts im Ordner `Settings`.
+
+`Tools/make_sounds.py` berechnet alle Sounds neu (Python mit numpy).
 
 Tests: Window > General > Test Runner > PlayMode.
 

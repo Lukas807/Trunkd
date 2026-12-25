@@ -10,7 +10,7 @@ namespace Trunkd
         [Tooltip("Höchsttempo vorwärts in m/s.")]
         [Min(1f)] public float maxSpeed = 15f;
         [Tooltip("Höchsttempo rückwärts in m/s.")]
-        [Min(0f)] public float reverseSpeed = 8f;
+        [Min(0f)] public float reverseSpeed = 15f;
         [Tooltip("Beschleunigung in m/s². Höher = direkter.")]
         [Min(1f)] public float acceleration = 38f;
         [Tooltip("Verzögerung in m/s², wenn man gegen die Fahrtrichtung Gas gibt.")]
