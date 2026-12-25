@@ -1,0 +1,6 @@
+{
+    "name": "Trunkd.Runtime",
+    "rootNamespace": "Trunkd",
+    "references": ["Unity.InputSystem"],
+    "autoReferenced": true
+}

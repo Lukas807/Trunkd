@@ -1,0 +1,116 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Trunkd
+{
+    /// <summary>
+    /// Liest Tastatur und Gamepads für beide Spieler und reicht Gas und Lenkung an die Autos weiter.
+    /// Tastatur funktioniert immer, auch wenn ein Spieler zusätzlich ein Gamepad hat.
+    /// </summary>
+    public sealed class PlayerInputHub : MonoBehaviour
+    {
+        [Tooltip("Reihenfolge: Spieler 1 (WASD), Spieler 2 (Pfeiltasten).")]
+        [SerializeField] CarController[] cars = new CarController[2];
+
+        readonly GamepadSeats seats = new GamepadSeats();
+        PlayerActions[] players;
+
+        void Awake()
+        {
+            players = new[]
+            {
+                new PlayerActions("Player1", "w", "s", "a", "d"),
+                new PlayerActions("Player2", "upArrow", "downArrow", "leftArrow", "rightArrow")
+            };
+        }
+
+        void OnEnable()
+        {
+            foreach (Gamepad pad in Gamepad.all) seats.Connect(pad.deviceId);
+            AssignDevices();
+            foreach (PlayerActions player in players) player.Map.Enable();
+            InputSystem.onDeviceChange += OnDeviceChange;
+        }
+
+        void OnDisable()
+        {
+            InputSystem.onDeviceChange -= OnDeviceChange;
+            foreach (PlayerActions player in players) player.Map.Disable();
+        }
+
+        void OnDestroy()
+        {
+            foreach (PlayerActions player in players) player.Map.Dispose();
+        }
+
+        void Update()
+        {
+            for (int i = 0; i < cars.Length; i++)
+                cars[i].SetInput(players[i].Throttle.ReadValue<float>(), players[i].Steer.ReadValue<float>());
+        }
+
+        void OnDeviceChange(InputDevice device, InputDeviceChange change)
+        {
+            if (device is Keyboard)
+            {
+                AssignDevices();
+                return;
+            }
+            if (device is not Gamepad) return;
+
+            bool changed = change switch
+            {
+                InputDeviceChange.Added or InputDeviceChange.Reconnected => seats.Connect(device.deviceId),
+                InputDeviceChange.Removed or InputDeviceChange.Disconnected => seats.Disconnect(device.deviceId),
+                _ => false
+            };
+            if (!changed) return;
+
+            // Ein wartendes drittes Gamepad rückt nach, sobald ein Platz frei wird.
+            foreach (Gamepad pad in Gamepad.all)
+                if (pad.added && pad.enabled && pad != device) seats.Connect(pad.deviceId);
+            AssignDevices();
+        }
+
+        void AssignDevices()
+        {
+            for (int i = 0; i < players.Length; i++)
+            {
+                InputDevice pad = InputSystem.GetDeviceById(seats.DeviceOf(i));
+                InputDevice keyboard = Keyboard.current;
+                players[i].Map.devices = (keyboard, pad) switch
+                {
+                    (not null, not null) => new[] { keyboard, pad },
+                    (not null, null) => new[] { keyboard },
+                    (null, not null) => new[] { pad },
+                    _ => new InputDevice[0]
+                };
+            }
+        }
+
+        sealed class PlayerActions
+        {
+            public readonly InputActionMap Map;
+            public readonly InputAction Throttle;
+            public readonly InputAction Steer;
+
+            public PlayerActions(string name, string forward, string back, string left, string right)
+            {
+                Map = new InputActionMap(name);
+
+                Throttle = Map.AddAction("Throttle", InputActionType.Value, expectedControlLayout: "Axis");
+                AddAxis(Throttle, $"<Keyboard>/{back}", $"<Keyboard>/{forward}");
+                AddAxis(Throttle, "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger");
+                AddAxis(Throttle, "<Gamepad>/buttonEast", "<Gamepad>/buttonSouth");
+
+                Steer = Map.AddAction("Steer", InputActionType.Value, expectedControlLayout: "Axis");
+                AddAxis(Steer, $"<Keyboard>/{left}", $"<Keyboard>/{right}");
+                AddAxis(Steer, "<Gamepad>/dpad/left", "<Gamepad>/dpad/right");
+                Steer.AddBinding("<Gamepad>/leftStick/x", processors: "axisDeadzone(min=0.15,max=0.95)");
+            }
+
+            static void AddAxis(InputAction action, string negative, string positive) =>
+                action.AddCompositeBinding("1DAxis").With("Negative", negative).With("Positive", positive);
+        }
+    }
+}

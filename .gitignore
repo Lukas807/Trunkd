@@ -1,0 +1,41 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/[Ss]creenshots/
+/[Aa]ssets/[Ss]treamingAssets/aa*
+/ProjectSettings/Packages/com.unity.pipeline/
+# IDE
+.vs/
+.idea/
+.vscode/
+.gradle/
+ExportedObj/
+*.csproj
+*.sln
+*.slnx
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.pdb
+*.mdb
+*.pdb.meta
+*.mdb.meta
+*.booproj
+*.svd
+*.unityproj
+# Crash / Pakete
+sysinfo.txt
+mono_crash.*
+*.apk
+*.aab
+*.unitypackage
+# Blender-Sicherungen
+*.blend1

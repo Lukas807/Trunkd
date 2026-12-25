@@ -1,0 +1,30 @@
+# Trunk'd
+
+Kleines, chaotisches Party-Minispiel für zwei Spieler an einem Bildschirm: Fahr dem Gegner von hinten in den Kofferraum und schütze deinen eigenen.
+
+- **Unity** 6000.7.0f1 (LTS), URP, Input System
+- **Szene** `Assets/Trunkd/Scenes/Game.unity`
+- **Fahrwerte** `Assets/Trunkd/Settings/CarTuning.asset` – Änderungen wirken sofort, auch im Play Mode
+
+## Steuerung
+
+| | Spieler 1 (orange) | Spieler 2 (türkis) |
+|---|---|---|
+| Tastatur | W A S D | Pfeiltasten |
+| Gamepad | zweites angeschlossenes | erstes angeschlossenes |
+
+Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick oder Steuerkreuz zum Lenken. Die Tastatur funktioniert immer zusätzlich.
+
+## Aufbau
+
+| Ordner in `Assets/Trunkd/Scripts` | Aufgabe |
+|---|---|
+| `Vehicle` | Fahrphysik, Fahrwerte, Rad- und Karosseriebewegung |
+| `Input` | Tastatur und Gamepads den Spielern zuordnen |
+| `Arena` | Prellböcke, Wiedereinsetzen nach Absturz |
+| `Camera` | Kamera, die beide Autos im Bild hält |
+| `Common` | Farbpalette |
+
+`Tools/BuildScene.cs` baut Materialien, Auto-Prefab und Szene neu auf. Es überschreibt dabei Handänderungen an der Szene, aber nicht die Fahrwerte.
+
+Tests: Window > General > Test Runner > PlayMode.
