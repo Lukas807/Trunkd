@@ -9,8 +9,8 @@ namespace Trunkd
         [SerializeField] float rearStartsAt = -0.4f;
         [Tooltip("So weit von der Längsachse entfernt muss die Berührung liegen, damit sie als Seite zählt.")]
         [SerializeField] float sideStartsAt = 0.55f;
-        [Tooltip("Alles vor dieser Stelle gilt als Front. Die Nase liegt bei 1,55.")]
-        [SerializeField] float frontStartsAt = 1f;
+        [Tooltip("Alles vor dieser Stelle gilt als Front. Die runde Nase endet bei 1,63.")]
+        [SerializeField] float frontStartsAt = 0.8f;
         [Tooltip("Alles hinter dieser Stelle gilt als Heck. Das Ende liegt bei -1,8.")]
         [SerializeField] float tailStartsAt = -1.4f;
 

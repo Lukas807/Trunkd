@@ -9,7 +9,7 @@ namespace Trunkd
         [SerializeField] Transform bodyRoot;
         [SerializeField] Transform[] frontWheels;
         [SerializeField] Transform[] rearWheels;
-        [SerializeField] float wheelRadius = 0.36f;
+        [SerializeField] float wheelRadius = 0.17f;
         [SerializeField] float maxWheelAngle = 32f;
         [SerializeField] float rollPerSideSpeed = 1.6f;
         [SerializeField] float pitchPerAcceleration = 0.12f;

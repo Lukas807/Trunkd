@@ -13,6 +13,8 @@ namespace Trunkd
     public sealed class GameMenu : MonoBehaviour
     {
         const string VolumeKey = "Volume";
+        const int BulbsPerRow = 19;
+        const long BlinkMilliseconds = 380;
         readonly (string name, float volume)[] volumeSteps = { ("AUS", 0f), ("LEISE", 0.3f), ("MITTEL", 0.6f), ("LAUT", 1f) };
 
         [SerializeField] RoundManager match;
@@ -62,7 +64,24 @@ namespace Trunkd
                 rows[i].RegisterCallback<PointerEnterEvent>(_ => Select(row));
                 rows[i].RegisterCallback<ClickEvent>(_ => Run(row));
             }
+            root.Query(className: "sign__bulbs").ForEach(AddBulbs);
             wasOpen = false;
+        }
+
+        static void AddBulbs(VisualElement row)
+        {
+            row.Clear();
+            for (int i = 0; i < BulbsPerRow; i++)
+            {
+                var bulb = new VisualElement();
+                bulb.AddToClassList("sign__bulb");
+                bulb.EnableInClassList("sign__bulb--on", i % 2 == 0);
+                row.Add(bulb);
+            }
+            row.schedule.Execute(() =>
+            {
+                foreach (VisualElement bulb in row.Children()) bulb.ToggleInClassList("sign__bulb--on");
+            }).Every(BlinkMilliseconds);
         }
 
         void Update()

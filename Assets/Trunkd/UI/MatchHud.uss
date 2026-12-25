@@ -5,6 +5,8 @@
     --yellow: #FFD22E;
     --ink: #231C33;
     --paper: #F6F1E7;
+    --magenta: #B81E63;
+    --bulb: #FFE0A3;
     position: absolute;
     left: 0; top: 0; right: 0; bottom: 0;
     -unity-font-style: bold;
@@ -44,7 +46,7 @@
     transition-duration: 0.3s;
     transition-timing-function: ease-out-back;
 }
-.pip--won { background-color: var(--yellow); scale: 1.25 1.25; }
+.pip--won { background-color: var(--bulb); scale: 1.25 1.25; }
 
 .timer {
     font-size: 54px;
@@ -52,8 +54,10 @@
     min-width: 140px;
     -unity-text-align: middle-center;
     border-radius: 18px;
+    border-width: 6px;
+    border-color: var(--bulb);
     background-color: var(--ink);
-    color: var(--paper);
+    color: var(--bulb);
 }
 .timer--alarm { background-color: var(--yellow); color: var(--ink); font-size: 42px; }
 
@@ -121,16 +125,34 @@
     align-items: center;
     justify-content: space-between;
     padding: 48px 0 40px 0;
-    background-color: rgba(35, 28, 51, 0.45);
+    background-color: rgba(27, 20, 56, 0.35);
 }
 .title { align-items: center; }
+.sign {
+    align-items: center;
+    padding: 12px 34px;
+    margin-bottom: 22px;
+    border-radius: 34px;
+    border-width: 8px;
+    border-color: var(--ink);
+    background-color: var(--magenta);
+    rotate: -2deg;
+}
+.sign__bulbs { flex-direction: row; justify-content: space-between; align-self: stretch; }
+.sign__bulb {
+    width: 24px; height: 24px;
+    border-radius: 12px;
+    border-width: 4px;
+    border-color: var(--ink);
+    background-color: #7A3A55;
+}
+.sign__bulb--on { background-color: var(--bulb); }
 .title__name {
-    font-size: 230px;
-    margin: -30px 0 -10px 0;
-    color: var(--one);
-    -unity-text-outline-width: 12px;
+    font-size: 180px;
+    margin: -22px 40px -14px 40px;
+    color: var(--paper);
+    -unity-text-outline-width: 9px;
     -unity-text-outline-color: var(--ink);
-    rotate: -4deg;
 }
 .menu__heading { font-size: 130px; margin-top: 120px; -unity-text-outline-width: 6px; -unity-text-outline-color: var(--ink); }
 .menu__rows { align-items: center; }

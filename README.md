@@ -1,6 +1,6 @@
 # Trunk'd
 
-Kleines, chaotisches Party-Minispiel für zwei Spieler an einem Bildschirm: Ramm den Gegner hinten in die gelbe Seite und schütze deine eigene.
+Kleines, chaotisches Party-Minispiel im Autoscooter für zwei Spieler an einem Bildschirm: Ramm den Gegner hinten in die gelbe Seite und schütze deine eigene.
 
 - **Unity** 6000.7.0f1 (LTS), URP, Input System
 - **Szene** `Assets/Trunkd/Scenes/Game.unity`
@@ -35,12 +35,12 @@ Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick 
 
 | Ordner in `Assets/Trunkd/Scripts` | Aufgabe |
 |---|---|
-| `Vehicle` | Fahrphysik, Fahrwerte, Rad- und Karosseriebewegung |
+| `Vehicle` | Fahrphysik, Fahrwerte, Rad- und Karosseriebewegung, Funken am Stromabnehmer |
 | `Input` | Tastatur und Gamepads den Spielern zuordnen |
 | `Hits` | Treffererkennung an den hinteren Seiten |
 | `Effects` | Treffer-Moment, Sounds |
 | `Match` | Regeln, Punktestand, Rundenablauf, HUD, Startmenü und Pause (Aussehen in `Assets/Trunkd/UI`) |
-| `Arena` | Bande, Schrumpfen, Prellböcke, Aufstellen der Autos, Publikum |
+| `Arena` | Bande, Schrumpfen, Prellböcke, Aufstellen der Autos, Publikum, Lichterketten und Scheinwerfer |
 | `Camera` | Kamera, die beide Autos im Bild hält |
 | `Common` | Farbpalette |
 

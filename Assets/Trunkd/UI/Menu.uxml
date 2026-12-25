@@ -2,7 +2,11 @@
     <ui:Style src="MatchHud.uss" />
     <ui:VisualElement name="menu" class="menu hidden">
         <ui:VisualElement name="title" class="title" picking-mode="Ignore">
-            <ui:Label text="TRUNK'D" class="title__name" />
+            <ui:VisualElement class="sign" picking-mode="Ignore">
+                <ui:VisualElement class="sign__bulbs" picking-mode="Ignore" />
+                <ui:Label text="TRUNK'D" class="title__name" />
+                <ui:VisualElement class="sign__bulbs" picking-mode="Ignore" />
+            </ui:VisualElement>
             <ui:Label text="Ramm den Gegner hinten in die gelbe Seite!" class="goal" />
         </ui:VisualElement>
         <ui:Label name="heading" text="PAUSE" class="menu__heading" picking-mode="Ignore" />

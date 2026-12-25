@@ -255,7 +255,7 @@ namespace Trunkd.Tests
         public IEnumerator TooSlow_DoesNotCount()
         {
             yield return StartGame();
-            yield return DriveAt(new Vector3(-2.76f, 0f, -1.2f), 90f, 0.25f); // 15 cm Anlauf: rund 3,5 m/s
+            yield return DriveAt(new Vector3(-2.86f, 0f, -1.2f), 90f, 0.25f); // 15 cm Anlauf: rund 3,5 m/s
             Assert.AreEqual(RoundPhase.Playing, match.Phase);
         }
 
