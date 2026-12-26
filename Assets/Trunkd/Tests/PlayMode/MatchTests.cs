@@ -318,17 +318,17 @@ namespace Trunkd.Tests
         {
             yield return StartGame();
             yield return Until(RoundPhase.Playing);
-            match.ReportHit(0);
-            match.ReportHit(1);
+            match.ReportHit(0, 1);
+            match.ReportHit(1, 0);
             Assert.AreEqual(RoundPhase.RoundOver, match.Phase);
             Assert.AreEqual(-1, match.RoundWinner);
             yield return Until(RoundPhase.Playing);
             Assert.AreEqual(1, match.RoundNumber);
             Assert.AreEqual(0, match.Score.RoundsOf(0) + match.Score.RoundsOf(1));
 
-            match.ReportHit(1);
+            match.ReportHit(1, 0);
             yield return new WaitForSeconds(match.Rules.tieWindow + 0.2f);
-            match.ReportHit(0);
+            match.ReportHit(0, 1);
             Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
             Assert.AreEqual(1, match.RoundWinner);
         }

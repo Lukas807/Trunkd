@@ -126,6 +126,36 @@ def scooter_ring():
     return p.finish()
 
 
+def donut_ring():
+    """Luftring der Ente: Donut mit Schokoguss und Streuseln. Gleich groß wie scooter_ring(), damit die Stoßform passt."""
+    p = Part("Donut_Ring")
+    count = 160
+
+    def at(a, b, thick):
+        out = Vector((math.sin(a) / RING[0], 0, math.cos(a) / RING[1])).normalized()
+        middle = Vector((math.sin(a) * RING[0], 0.36, math.cos(a) * RING[1]))
+        return tuple(middle + (out * math.cos(b) + Vector((0, 1, 0)) * math.sin(b)) * thick)
+
+    angles = [2 * math.pi * i / count for i in range(count)]
+    p.loft([[at(a, 2 * math.pi * k / 20, 0.295) for k in range(20)] for a in angles], "Dough", caps=False)
+    # Der Guss läuft außen unterschiedlich weit herunter.
+    drip = lambda a: -0.10 + 0.30 * math.sin(a * 9) * math.sin(a * 4 + 1) - 0.10 * math.sin(a * 17)
+    icing = []
+    for a in angles:
+        low, high = drip(a), math.pi + 0.2
+        arc = [low + (high - low) * k / 12 for k in range(13)]
+        icing.append([at(a, b, 0.30 if k in (0, 12) else 0.33) for k, b in enumerate(arc)] + [at(a, b, 0.27) for b in reversed(arc)])
+    p.loft(icing, "Icing", caps=False)
+    rng = random.Random(8)
+    for i in range(170):
+        a, b = rng.uniform(0, 2 * math.pi), rng.uniform(0.35, 2.3)
+        away = (Vector(at(a, b, 1)) - Vector(at(a, b, 0))).normalized()
+        turn = Vector((0, 1, 0)).rotation_difference(away).to_matrix() @ Matrix.Rotation(rng.uniform(0, math.pi), 3, "Y")
+        egg(p, at(a, b, 0.335), (0.045, 0.016, 0.017), ("ToyRed", "ToyBlue", "ToyYellow", "ToyGreen", "Cream", "SoapPink")[i % 6], turn, 5, 6)
+    p.loft([oval(0.88, 1.28, 0.14, 32), oval(0.9, 1.3, 0.42, 32)], "Dark")
+    return p.finish()
+
+
 def scooter_lid():
     """Augenlid für einen Scheinwerfer, Drehpunkt in der Lampenmitte. Zeigt nach vorn oben."""
     p = Part("Scooter_Lid")
@@ -316,7 +346,7 @@ def screw():
 
 # ---------- Ausgabe ----------
 
-export("Car", [scooter_body(), scooter_ring(), scooter_lid(), scooter_key(), spring()])
+export("Car", [scooter_body(), scooter_ring(), donut_ring(), scooter_lid(), scooter_key(), spring()])
 export("CarHull", [scooter_hull()])
 export("Arena", [stacker(), toy_block(), rug(), book(), pencil(), marble(), sofa(), cotton(), carton(), backdrop()])
 export("Effects", [burst(), star_bit(), screw()])

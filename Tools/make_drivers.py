@@ -1,4 +1,4 @@
-"""Baut die Plüschfiguren: Boller und Frieda am Steuer, Frosch und Ente als Zuschauer. Aufruf im Projektordner:
+"""Baut die vier Figuren am Steuer (Boller, Frieda, Frosch, Ente), dazu Frosch und Ente stehend als Zuschauer. Aufruf im Projektordner:
 blender -b --factory-startup -P Tools/make_drivers.py
 
 Material "Plush" bekommt in Unity echtes Fell. Farbe und Felllänge stecken in den Punktfarben, siehe paint() in shapes.py.
@@ -203,7 +203,7 @@ def penguin_head():
     return p.finish()
 
 
-# ---------- Frosch, der Frosch (Zuschauer, glattes Gummi) ----------
+# ---------- Frosch, glattes Gummi ----------
 
 # Der Gummi-Shader rechnet Punktfarben nicht um, deshalb hier schon einmal vorweg.
 def rubber(rgb):
@@ -213,22 +213,44 @@ def rubber(rgb):
 GREEN, LIME, BLUSH = rubber(0x5CC41E), rubber(0xF2D98A), rubber(0xF5A45A)
 
 
+def frog_face(p, y, extra=(), color=None):
+    """Froschkopf mit dem Hals auf Höhe y. extra sind weitere Körperteile, die nahtlos mit ihm verschmelzen."""
+    blush = lambda q: 0.8 * max(inside(q, (s * 0.46, y + 0.41, 0.30), (0.11, 0.09, 0.2), 0.4) for s in (-1, 1))
+    skin = lambda q: blend(color(q) if color else GREEN, BLUSH, blush(q))
+    eggs = [((0, y + 0.39, 0.02), (0.60, 0.36, 0.44)), ((0, y + 0.30, 0.16), (0.50, 0.27, 0.38))]
+    eggs += [((s * 0.30, y + 0.73, 0.05), (0.24, 0.23, 0.22)) for s in (-1, 1)]
+    soft(p, eggs + list(extra), "Satin", skin, 0.035, 6)
+    for s in (-1, 1):
+        eye(p, (s * 0.30, y + 0.75, 0.13), 0.185, "IrisYellow", (s * -0.05, 0.1, 1), 36)
+        egg(p, (s * 0.07, y + 0.52, 0.52), (0.018, 0.014, 0.012), "NoseHole", rings=6, sides=10)
+    egg(p, (0, y + 0.27, 0.42), (0.33, 0.11, 0.13), "Mouth", rot("X", 10), 14, 30, lambda x, h, z: (x, h + 0.5 * x * x / 0.33, z))
+    pipe(p, ((0.06, y + 0.21, 0.50), (0.07, y + 0.15, 0.58), (0.08, y + 0.03, 0.58), (0.08, y - 0.05, 0.55)), (0.06, 0.07, 0.072, 0.045), "Tongue", 14, 6)
+    egg(p, (0.08, y - 0.055, 0.55), (0.055, 0.045, 0.045), "Tongue", rings=8, sides=14)
+
+
 def frog():
     p = Part("Frog")
-    skin = lambda q: blend(blend(GREEN, LIME, max(inside(q, (0, 0.52, 0.30), (0.33, 0.44, 0.22), 0.12), 0)), BLUSH, 0.8 * max(inside(q, (s * 0.46, 1.36, 0.30), (0.11, 0.09, 0.2), 0.4) for s in (-1, 1)))
-    eggs = [((0, 0.55, 0), (0.42, 0.50, 0.33)), ((0, 1.34, 0.02), (0.60, 0.36, 0.44)), ((0, 1.25, 0.16), (0.50, 0.27, 0.38))]
+    legs = [((0, 0.55, 0), (0.42, 0.50, 0.33))]
     for s in (-1, 1):
-        eggs += [((s * 0.30, 1.68, 0.05), (0.24, 0.23, 0.22)), ((s * 0.24, 0.14, 0.05), (0.20, 0.16, 0.24))]
-        eggs += [((s * 0.24 + x, 0.08, 0.26), (0.075, 0.07, 0.10)) for x in (-0.12, 0, 0.12)]
-    soft(p, eggs, "Satin", skin, 0.035, 6)
+        legs += [((s * 0.24, 0.14, 0.05), (0.20, 0.16, 0.24))] + [((s * 0.24 + x, 0.08, 0.26), (0.075, 0.07, 0.10)) for x in (-0.12, 0, 0.12)]
+    frog_face(p, 0.95, legs, lambda q: blend(GREEN, LIME, inside(q, (0, 0.52, 0.30), (0.33, 0.44, 0.22), 0.12)))
     for s in (-1, 1):
-        eye(p, (s * 0.30, 1.70, 0.13), 0.185, "IrisYellow", (s * -0.05, 0.1, 1), 36)
         cap(p, (s * 0.30, 1.70, 0.13), 0.205, 90, (0, 0.55 if s > 0 else 1, -0.8 if s > 0 else -0.1), "LidGreen", 32, 12)
-        egg(p, (s * 0.07, 1.47, 0.52), (0.018, 0.014, 0.012), "NoseHole", rings=6, sides=10)
-    egg(p, (0, 1.22, 0.42), (0.33, 0.11, 0.13), "Mouth", rot("X", 10), 14, 30, lambda x, y, z: (x, y + 0.5 * x * x / 0.33, z))
-    pipe(p, ((0.06, 1.16, 0.50), (0.07, 1.10, 0.58), (0.08, 0.98, 0.58), (0.08, 0.90, 0.55)), (0.06, 0.07, 0.072, 0.045), "Tongue", 14, 6)
-    egg(p, (0.08, 0.895, 0.55), (0.055, 0.045, 0.045), "Tongue", rings=8, sides=14)
     bandana(p, (0, 0.98, 0), 0.32, "BandanaYellow", 0.26)
+    return p.finish()
+
+
+def frog_head():
+    p = Part("Frog_Head")
+    frog_face(p, 0.03)
+    return p.finish()
+
+
+def frog_body():
+    p = Part("Frog_Body")
+    skin = lambda q: blend(GREEN, LIME, inside(q, (0, 1.12, 0.12), (0.26, 0.44, 0.22), 0.10))
+    soft(p, [((0, 1.12, -0.22), (0.36, 0.48, 0.31)), ((0, 1.40, -0.22), (0.29, 0.26, 0.26))], "Satin", skin, 0.04, 6)
+    bandana(p, (0, 1.50, -0.2), 0.30, "BandanaYellow", 0.30)
     return p.finish()
 
 
@@ -238,34 +260,54 @@ def frog_arm():
     return p.finish()
 
 
-# ---------- Ente, die Ente mit Kochmütze (Zuschauerin) ----------
+# ---------- Ente mit Kochmütze ----------
 
 YELLOW, STRAW = paint(0xF2C81E, 0.62), paint(0xF0DC96, 0.62)
 
 
+def duck_face(p, y, extra=(), color=None):
+    """Entenkopf mit Kochmütze, der Hals auf Höhe y. extra sind weitere Körperteile, die nahtlos mit ihm verschmelzen."""
+    def fur(q):
+        c = color(q) if color else YELLOW
+        near_eye = max(inside(q, (s * 0.2, y + 0.51, 0.34), (0.25, 0.24, 0.25), 0.15) for s in (-1, 1))
+        return (*c[:3], c[3] * (1 - 0.7 * near_eye))
+
+    soft(p, [((0, y + 0.41, 0), (0.46, 0.44, 0.42))] + list(extra), "Plush", fur, 0.038, 6)
+    for s in (-1, 1):
+        eye(p, (s * 0.19, y + 0.53, 0.30), 0.18, "IrisGreen", (s * -0.06, 0.08, 1), 36)
+        soft(p, [((s * 0.10, y + 0.695, 0.42), (0.10, 0.05, 0.07)), ((s * 0.24, y + 0.74, 0.38), (0.12, 0.06, 0.07))], "Plush", lambda q: paint(0xC07A16, 0.5), 0.025, 3)
+    soft(p, [((0, y + 0.38, 0.46), (0.25, 0.07, 0.16)), ((0, y + 0.42, 0.42), (0.13, 0.09, 0.15))], "Beak", None, 0.022, 5)
+    egg(p, (0, y + 0.30, 0.42), (0.15, 0.09, 0.12), "Mouth", rings=12, sides=20)
+    soft(p, [((0, y + 0.21, 0.44), (0.17, 0.045, 0.15))], "Beak", None, 0.022, 4)
+    egg(p, (0, y + 0.25, 0.49), (0.09, 0.035, 0.085), "Tongue", rings=10, sides=16)
+    # Kochmütze
+    tilt, brim = rot("Z", -9), Vector((0, y + 0.73, 0))
+    p.loft([[tuple(brim + tilt @ Vector(q)) for q in ring] for ring in spun(((0.34, 0.0), (0.355, 0.04), (0.35, 0.26), (0.33, 0.28)), 40)], "Cloth White")
+    soft(p, [(tuple(brim + tilt @ Vector((math.sin(a) * 0.25, 0.42, math.cos(a) * 0.25))), (0.22, 0.20, 0.22)) for a in (i * math.pi / 4 for i in range(8))]
+         + [(tuple(brim + tilt @ Vector((0, 0.50, 0))), (0.30, 0.17, 0.30))], "Cloth White", None, 0.03, 3)
+
+
 def duck():
     p = Part("Duck")
-
-    def fur(q):
-        color = blend(YELLOW, STRAW, inside(q, (0, 0.50, 0.30), (0.33, 0.42, 0.22), 0.12))
-        near_eye = max(inside(q, (s * 0.2, 1.40, 0.34), (0.25, 0.24, 0.25), 0.15) for s in (-1, 1))
-        return (*color[:3], color[3] * (1 - 0.7 * near_eye))
-
-    soft(p, [((0, 0.54, 0), (0.47, 0.46, 0.38)), ((0, 1.30, 0), (0.46, 0.44, 0.42)), ((0, 0.95, 0), (0.34, 0.3, 0.3))], "Plush", fur, 0.038, 6)
+    duck_face(p, 0.89, [((0, 0.54, 0), (0.47, 0.46, 0.38)), ((0, 0.95, 0), (0.34, 0.3, 0.3))],
+              lambda q: blend(YELLOW, STRAW, inside(q, (0, 0.50, 0.30), (0.33, 0.42, 0.22), 0.12)))
     for s in (-1, 1):
-        eye(p, (s * 0.19, 1.42, 0.30), 0.18, "IrisGreen", (s * -0.06, 0.08, 1), 36)
-        soft(p, [((s * 0.10, 1.585, 0.42), (0.10, 0.05, 0.07)), ((s * 0.24, 1.63, 0.38), (0.12, 0.06, 0.07))], "Plush", lambda q: paint(0xC07A16, 0.5), 0.025, 3)
         soft(p, [((s * 0.2 + x, 0.06, 0.16 + 0.05 * (x == 0)), (0.08, 0.06, 0.13)) for x in (-0.1, 0, 0.1)] + [((s * 0.2, 0.06, 0.05), (0.13, 0.06, 0.14))], "Beak", None, 0.025, 4)
-    soft(p, [((0, 1.27, 0.46), (0.25, 0.07, 0.16)), ((0, 1.31, 0.42), (0.13, 0.09, 0.15))], "Beak", None, 0.022, 5)
-    egg(p, (0, 1.19, 0.42), (0.15, 0.09, 0.12), "Mouth", rings=12, sides=20)
-    soft(p, [((0, 1.10, 0.44), (0.17, 0.045, 0.15))], "Beak", None, 0.022, 4)
-    egg(p, (0, 1.14, 0.49), (0.09, 0.035, 0.085), "Tongue", rings=10, sides=16)
-    # Kochmütze
-    tilt = rot("Z", -9)
-    p.loft([[tuple(Vector((0, 1.62, 0)) + tilt @ Vector(q)) for q in ring] for ring in spun(((0.34, 0.0), (0.355, 0.04), (0.35, 0.26), (0.33, 0.28)), 40)], "Cloth White")
-    soft(p, [(tuple(Vector((0, 1.62, 0)) + tilt @ Vector((math.sin(a) * 0.25, 0.42, math.cos(a) * 0.25))), (0.22, 0.20, 0.22)) for a in (i * math.pi / 4 for i in range(8))]
-         + [(tuple(Vector((0, 1.62, 0)) + tilt @ Vector((0, 0.50, 0))), (0.30, 0.17, 0.30))], "Cloth White", None, 0.03, 3)
     bandana(p, (0, 0.92, 0), 0.31, "Cloth White", 0.24)
+    return p.finish()
+
+
+def duck_head():
+    p = Part("Duck_Head")
+    duck_face(p, 0.06)
+    return p.finish()
+
+
+def duck_body():
+    p = Part("Duck_Body")
+    fur = lambda q: blend(YELLOW, STRAW, inside(q, (0, 1.10, 0.12), (0.28, 0.48, 0.22), 0.10))
+    soft(p, [((0, 1.12, -0.22), (0.38, 0.48, 0.33)), ((0, 1.40, -0.22), (0.31, 0.26, 0.28))], "Plush", fur, 0.04, 6)
+    bandana(p, (0, 1.50, -0.2), 0.31, "Cloth White", 0.28)
     return p.finish()
 
 
@@ -275,5 +317,6 @@ def duck_arm():
     return p.finish()
 
 
-export("Drivers", [bull_body(), bull_arm(), bull_head(), lid("Bull_Lid", 0.195, "Lid"), penguin_body(), penguin_arm(), penguin_head(), lid("Penguin_Lid", 0.20, "LidBlue")])
+export("Drivers", [bull_body(), bull_arm(), bull_head(), lid("Bull_Lid", 0.195, "Lid"), penguin_body(), penguin_arm(), penguin_head(), lid("Penguin_Lid", 0.20, "LidBlue"),
+                   frog_body(), frog_head(), lid("Frog_Lid", 0.185, "LidGreen"), duck_body(), duck_head(), lid("Duck_Lid", 0.18, "LidYellow")])
 export("Fans", [frog(), frog_arm(), duck(), duck_arm()])

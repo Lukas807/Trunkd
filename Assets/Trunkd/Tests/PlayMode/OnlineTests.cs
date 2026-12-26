@@ -13,14 +13,21 @@ namespace Trunkd.Tests
         RoundManager match;
         CarController[] cars;
 
-        IEnumerator LoadAsGuest()
+        /// <param name="players">So viele spielen mit, der Gast sitzt auf dem letzten Platz.</param>
+        IEnumerator LoadAsGuest(int players = 2)
         {
             yield return SceneManager.LoadSceneAsync("Game");
             match = Object.FindAnyObjectByType<RoundManager>();
             cars = Object.FindAnyObjectByType<OnlineSession>().Cars;
             yield return null;
-            match.StartOnlineMatch(MatchRole.Guest);
+            match.StartOnlineMatch(MatchRole.Guest, players - 1, PlayerSet.FirstOnes(players));
         }
+
+        static MatchState NewState(int setup, int round, RoundPhase phase, int players = 2) => new MatchState
+        {
+            Setup = setup, Phase = phase, RoundNumber = (byte)round, RoundWinner = -1, Attacker = -1, Victim = -1,
+            Players = PlayerSet.FirstOnes(players), Alive = PlayerSet.FirstOnes(players)
+        };
 
         [TearDown]
         public void TearDown() => Time.timeScale = 1f;
@@ -98,7 +105,8 @@ namespace Trunkd.Tests
         public IEnumerator Guest_FollowsTheHost_ThroughAWholeRound()
         {
             yield return LoadAsGuest();
-            var host = new MatchState { Setup = 40, Phase = RoundPhase.Countdown, RoundNumber = 2, ScoreOne = 1, RoundWinner = -1, Attacker = -1 };
+            MatchState host = NewState(40, 2, RoundPhase.Countdown);
+            host.Scores = MatchScore.Pack(1, 0);
             match.Follow(host);
             Assert.AreEqual(RoundPhase.Countdown, match.Phase);
             Assert.AreEqual(2, match.RoundNumber);
@@ -118,13 +126,15 @@ namespace Trunkd.Tests
 
             host.Phase = RoundPhase.HitMoment;
             host.Attacker = 1;
+            host.Victim = 0;
             host.RoundWinner = 1;
+            host.Alive = host.Alive.Without(0);
             match.Follow(host);
             Assert.AreEqual(RoundPhase.HitMoment, match.Phase);
             yield return new WaitForSecondsRealtime(0.3f);
 
             host.Phase = RoundPhase.RoundOver;
-            host.ScoreTwo = 1;
+            host.Scores = MatchScore.Pack(1, 1);
             match.Follow(host);
             Assert.AreEqual(RoundPhase.HitMoment, match.Phase, "Die Szene darf beim Gast kurz nachlaufen.");
             yield return new WaitForSecondsRealtime(0.5f);
@@ -134,7 +144,8 @@ namespace Trunkd.Tests
             Assert.AreEqual(1, match.Score.RoundsOf(1));
             Assert.AreEqual(1f, Time.timeScale);
 
-            host = new MatchState { Setup = 41, Phase = RoundPhase.Countdown, RoundNumber = 3, ScoreOne = 1, ScoreTwo = 1, RoundWinner = -1, Attacker = -1 };
+            host = NewState(41, 3, RoundPhase.Countdown);
+            host.Scores = MatchScore.Pack(1, 1);
             match.Follow(host);
             Assert.AreEqual(3, match.RoundNumber);
             Assert.AreEqual(RoundPhase.Countdown, match.Phase);
@@ -144,7 +155,9 @@ namespace Trunkd.Tests
         public IEnumerator Guest_TakesMap_Keys_AndFalls_FromTheHost()
         {
             yield return LoadAsGuest();
-            var host = new MatchState { Setup = 40, Phase = RoundPhase.Countdown, RoundNumber = 1, RoundWinner = -1, Attacker = -1, Map = 1, Keys = 0b1111 };
+            MatchState host = NewState(40, 1, RoundPhase.Countdown);
+            host.Map = 1;
+            host.Keys = 0b1111;
             match.Follow(host);
             Assert.AreEqual(1, match.Maps.Index);
 
@@ -163,20 +176,96 @@ namespace Trunkd.Tests
             Assert.AreEqual(RoundPhase.Playing, match.Phase, "Nur der Gastgeber entscheidet, wer gefallen ist.");
             host.Phase = RoundPhase.RoundOver;
             host.RoundWinner = 1;
-            host.ScoreTwo = 1;
+            host.Victim = 0;
+            host.Alive = host.Alive.Without(0);
+            host.Scores = MatchScore.Pack(0, 1);
             match.Follow(host);
             Assert.AreEqual(1, match.RoundWinner);
             Assert.IsTrue(match.WonByFall);
         }
 
         [UnityTest]
+        public IEnumerator Guest_SeesKnockouts_Leavers_AndLateJoiners()
+        {
+            yield return LoadAsGuest(4);
+            Assert.AreEqual(3, match.OnlineSeat);
+            var knocked = new System.Collections.Generic.List<(int, bool)>();
+            match.KnockedOut += (player, fell) => knocked.Add((player, fell));
+            MatchState host = NewState(40, 1, RoundPhase.Playing, 4);
+            match.Follow(host);
+            yield return new WaitForSeconds(0.2f);
+
+            host.Alive = host.Alive.Without(1);
+            match.Follow(host);
+            match.Follow(host);
+            CollectionAssert.AreEqual(new[] { (1, false) }, knocked);
+            Assert.AreEqual(RoundPhase.Playing, match.Phase, "Drei fahren weiter.");
+            Assert.IsTrue(cars[1].IsOut);
+
+            // Der Frosch verlässt das Spiel: Sein Auto verschwindet, das ist kein Treffer.
+            host.Players = host.Players.Without(2);
+            host.Alive = host.Alive.Without(2);
+            match.Follow(host);
+            Assert.AreEqual(1, knocked.Count);
+            Assert.IsFalse(cars[2].gameObject.activeSelf);
+
+            // In der nächsten Runde ist jemand Neues auf seinem Platz.
+            host = NewState(41, 2, RoundPhase.Countdown, 4);
+            host.Scores = MatchScore.Pack(1, 0, 0, 1);
+            match.Follow(host);
+            Assert.AreEqual(4, match.Alive.Count);
+            foreach (CarController car in cars) Assert.IsTrue(car.gameObject.activeSelf && !car.IsOut, car.name);
+            Assert.AreEqual(1, match.Score.RoundsOf(3));
+        }
+
+        [UnityTest]
+        public IEnumerator Host_PlaysOn_WhenSomeoneLeaves_AndWelcomesThemNextRound()
+        {
+            yield return LoadAsGuest();
+            match.EndOnlineMatch();
+            match.StartOnlineMatch(MatchRole.Host, 0, PlayerSet.FirstOnes(3));
+            Object.FindAnyObjectByType<PlayerInputHub>().enabled = false;
+            Time.timeScale = 10f;
+            while (match.Phase != RoundPhase.Playing) yield return null;
+            match.SetOnlinePlayers(PlayerSet.FirstOnes(3).Without(1));
+            Assert.AreEqual(RoundPhase.Playing, match.Phase);
+            Assert.AreEqual(new PlayerSet(0b101), match.Alive);
+            match.SetOnlinePlayers(PlayerSet.FirstOnes(4));
+            Assert.AreEqual(new PlayerSet(0b101), match.Alive, "Wer neu kommt, wartet auf die nächste Runde.");
+            match.ReportHit(2, 0);
+            while (match.RoundNumber == 1) yield return null;
+            Assert.AreEqual(4, match.Players.Count);
+            Assert.AreEqual(1, match.Score.RoundsOf(2));
+
+            // Gehen alle bis auf einen, gewinnt der Rest die Runde.
+            while (match.Phase != RoundPhase.Playing) yield return null;
+            match.SetOnlinePlayers(new PlayerSet(0b0001));
+            Assert.AreEqual(0, match.RoundWinner);
+        }
+
+        [Test]
+        public void Room_KeepsSeats_WhenOthersLeave()
+        {
+            var room = new Room();
+            foreach (ulong client in new ulong[] { 5, 6, 7 }) room[room.FreeSeat] = client;
+            Assert.AreEqual(-1, room.FreeSeat);
+            Assert.AreEqual(4, room.Players.Count);
+            room[room.SeatOf(6)] = 0;
+            Assert.AreEqual(3, room.SeatOf(7), "Niemand rutscht nach.");
+            Assert.AreEqual(2, room.FreeSeat);
+            Assert.AreEqual(new PlayerSet(0b1011), room.Players);
+        }
+
+        [UnityTest]
         public IEnumerator LosingTheConnection_DuringTheHitMoment_ReturnsToACleanMenu()
         {
             yield return LoadAsGuest();
-            var host = new MatchState { Setup = 40, Phase = RoundPhase.Playing, RoundNumber = 1, RoundWinner = -1, Attacker = -1 };
+            MatchState host = NewState(40, 1, RoundPhase.Playing);
             match.Follow(host);
             host.Phase = RoundPhase.HitMoment;
             host.Attacker = 0;
+            host.Victim = 1;
+            host.RoundWinner = 0;
             match.Follow(host);
             yield return new WaitForSecondsRealtime(1.2f);
             match.EndOnlineMatch();

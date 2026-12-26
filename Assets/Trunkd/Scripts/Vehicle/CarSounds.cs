@@ -44,13 +44,13 @@ namespace Trunkd
         {
             if (tyres.clip == clip) return;
             tyres.clip = clip;
-            tyres.Play();
+            if (isActiveAndEnabled) tyres.Play(); // sonst startet es, sobald das Auto mitspielt
         }
 
         bool Audible => Time.timeScale > 0f && car.enabled && match.Phase != RoundPhase.Menu;
 
         void OnIgnited(CarController _) => Say(ignite, 0.85f);
-        void OnLanded(float strength) => Say(land, Mathf.Lerp(0.3f, 0.9f, strength));
+        void OnLanded(CarVisual _, float strength) => Say(land, Mathf.Lerp(0.3f, 0.9f, strength));
 
         void Say(AudioClip clip, float loudness)
         {

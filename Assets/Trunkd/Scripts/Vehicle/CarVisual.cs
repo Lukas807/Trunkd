@@ -49,7 +49,7 @@ namespace Trunkd
         float fallSpeed;
 
         /// <summary>Nach einem Sprung wieder am Boden. Stärke 0 bis 1 nach Fallhöhe.</summary>
-        public event System.Action<float> Landed;
+        public event System.Action<CarVisual, float> Landed;
 
         /// <summary>Stoß aus einer Richtung: Kopf schwingt mit, Ring wird gestaucht.</summary>
         /// <param name="strength">0 = nichts, 1 = kräftiger Rempler, 2 = Volltreffer</param>
@@ -101,7 +101,7 @@ namespace Trunkd
                 float strength = Mathf.InverseLerp(2f, 12f, fallSpeed);
                 headStretch.Kick(Vector3.down * (6f + 10f * strength));
                 ringSquash.Kick(new Vector3(1f, 0f, 1f) * (3f + 4f * strength));
-                Landed?.Invoke(strength);
+                Landed?.Invoke(this, strength);
             }
             airTime = fallSpeed = 0f;
         }

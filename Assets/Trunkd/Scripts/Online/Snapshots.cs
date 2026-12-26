@@ -3,7 +3,68 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Spielstand, den der Gastgeber laufend an den Gast schickt. Immer vollständig, damit verlorene Pakete nicht schaden.</summary>
+    /// <summary>Wer im Warteraum oder im Match auf welchem Platz sitzt. Platz 0 gehört immer dem Gastgeber.</summary>
+    public struct Room : INetworkSerializable, System.IEquatable<Room>
+    {
+        // Verbindungsnummern der Gäste. 0 heißt frei, denn diese Nummer hat der Gastgeber selbst.
+        ulong two;
+        ulong three;
+        ulong four;
+        public bool HasStarted;
+
+        public ulong this[int seat]
+        {
+            get => seat switch { 1 => two, 2 => three, 3 => four, _ => 0 };
+            set
+            {
+                if (seat == 1) two = value;
+                else if (seat == 2) three = value;
+                else if (seat == 3) four = value;
+            }
+        }
+
+        public PlayerSet Players
+        {
+            get
+            {
+                PlayerSet players = PlayerSet.FirstOnes(1);
+                for (int seat = 1; seat < PlayerSet.Max; seat++)
+                    if (this[seat] != 0) players = players.With(seat);
+                return players;
+            }
+        }
+
+        /// <summary>Platz dieses Gasts oder -1.</summary>
+        public int SeatOf(ulong client)
+        {
+            for (int seat = 1; seat < PlayerSet.Max; seat++)
+                if (client != 0 && this[seat] == client) return seat;
+            return -1;
+        }
+
+        /// <summary>Erster freier Platz oder -1.</summary>
+        public int FreeSeat
+        {
+            get
+            {
+                for (int seat = 1; seat < PlayerSet.Max; seat++)
+                    if (this[seat] == 0) return seat;
+                return -1;
+            }
+        }
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref two);
+            serializer.SerializeValue(ref three);
+            serializer.SerializeValue(ref four);
+            serializer.SerializeValue(ref HasStarted);
+        }
+
+        public bool Equals(Room other) => two == other.two && three == other.three && four == other.four && HasStarted == other.HasStarted;
+    }
+
+    /// <summary>Spielstand, den der Gastgeber laufend an alle Gäste schickt. Immer vollständig, damit verlorene Pakete nicht schaden.</summary>
     public struct MatchState : INetworkSerializable
     {
         /// <summary>Zählt bei jeder neu aufgestellten Runde hoch, auch bei Wiederholung und Revanche.</summary>
@@ -14,8 +75,13 @@ namespace Trunkd
         public byte RoundNumber;
         public sbyte RoundWinner;
         public sbyte Attacker;
-        public byte ScoreOne;
-        public byte ScoreTwo;
+        public sbyte Victim;
+        /// <summary>Wer in dieser Runde mitspielt.</summary>
+        public PlayerSet Players;
+        /// <summary>Wer noch nicht ausgeschieden ist.</summary>
+        public PlayerSet Alive;
+        /// <summary>Punkte aller Spieler, siehe <see cref="MatchScore.Packed"/>.</summary>
+        public ushort Scores;
         public bool Replay;
         public byte Map;
         /// <summary>Ein Bit je Schlüssel, gesetzt = liegt bereit.</summary>
@@ -30,8 +96,13 @@ namespace Trunkd
             serializer.SerializeValue(ref RoundNumber);
             serializer.SerializeValue(ref RoundWinner);
             serializer.SerializeValue(ref Attacker);
-            serializer.SerializeValue(ref ScoreOne);
-            serializer.SerializeValue(ref ScoreTwo);
+            serializer.SerializeValue(ref Victim);
+            byte players = Players.Bits, alive = Alive.Bits;
+            serializer.SerializeValue(ref players);
+            serializer.SerializeValue(ref alive);
+            Players = new PlayerSet(players);
+            Alive = new PlayerSet(alive);
+            serializer.SerializeValue(ref Scores);
             serializer.SerializeValue(ref Replay);
             serializer.SerializeValue(ref Map);
             serializer.SerializeValue(ref Keys);

@@ -106,6 +106,10 @@ public static class BuildScene
         Materials.Clear();
         Mat("PlayerOne", Palette.PlayerOne, 0.74f);
         Mat("PlayerTwo", Palette.PlayerTwo, 0.74f);
+        Mat("PlayerThree", Palette.PlayerThree, 0.74f);
+        Mat("PlayerFour", Palette.PlayerFour, 0.78f);
+        Mat("Dough", Palette.Dough, 0.45f);
+        Mat("Icing", Palette.Icing, 0.86f);
         Mat("Stripe", Palette.Cream, 0.7f);
         Mat("Leather", Palette.Leather, 0.62f);
         Mat("Target", Palette.ToyRed, 0.6f);
@@ -115,6 +119,7 @@ public static class BuildScene
         Mat("Lid", Palette.LidBrown, 0.45f);
         Mat("LidBlue", Palette.LidBlue, 0.45f);
         Mat("LidGreen", Palette.LidGreen, 0.6f);
+        Mat("LidYellow", Palette.LidYellow, 0.45f);
         Mat("IrisRim", Palette.Pupil, 0.9f);
         Mat("IrisOrange", Palette.IrisOrange, 0.92f, 0f, 0.25f);
         Mat("IrisBlue", Palette.IrisBlue, 0.92f, 0f, 0.25f);
@@ -584,9 +589,9 @@ public static class BuildScene
         ArenaMap[] fields = BuildMaps();
         Transform[] spawns = fields[0].spawnPoints;
 
-        GameObject one = PlaceCar(carPrefab, "Car Player 1", 1, spawns[0]);
-        GameObject two = PlaceCar(carPrefab, "Car Player 2", 2, spawns[1]);
-        var cars = new Object[] { one.GetComponent<CarController>(), two.GetComponent<CarController>() };
+        var placed = new GameObject[PlayerSet.Max];
+        for (int player = 0; player < placed.Length; player++) placed[player] = PlaceCar(carPrefab, player, spawns[player]);
+        var cars = System.Array.ConvertAll(placed, car => (Object)car.GetComponent<CarController>());
 
         var systems = new GameObject("Systems");
         var input = systems.AddComponent<PlayerInputHub>();
@@ -629,11 +634,12 @@ public static class BuildScene
         Set(hitStop, "match", match);
         Set(match, "hitStop", hitStop);
 
-        PartyCamera view = BuildCamera(one.transform, two.transform);
+        PartyCamera view = BuildCamera(cars);
         Set(maps, "view", view);
         MatchHud hud = BuildHud(match, hits, view.GetComponent<Camera>());
         Set(hud, "keys", keys);
         Set(hud, "cars", cars);
+        Set(hud, "input", input);
         GameSounds sounds = BuildSounds(match, hits);
         Set(sounds, "maps", maps);
         Set(sounds, "keys", keys);
@@ -644,17 +650,21 @@ public static class BuildScene
         SkidMarks marks = BuildSkidMarks();
         Set(maps, "marks", marks);
         Set(match, "marks", marks);
-        foreach (GameObject car in new[] { one, two })
+        // Jeder Motor klingt etwas anders, damit man seinen heraushört.
+        var tones = new[] { 1f, 1.12f, 0.92f, 1.2f };
+        for (int player = 0; player < placed.Length; player++)
         {
-            Set(car.GetComponent<SkidEffects>(), "marks", marks);
-            Set(car.GetComponent<CarSounds>(), "match", match);
+            Set(placed[player].GetComponent<SkidEffects>(), "marks", marks);
+            Set(placed[player].GetComponent<CarSounds>(), "match", match);
+            SetFloat(placed[player].GetComponent<CarSounds>(), "tone", tones[player]);
         }
-        SetFloat(two.GetComponent<CarSounds>(), "tone", 1.12f);
 
         ParticleSystem starBits = BuildBits("Stars", "Star_Bit", 0.3f, 0.75f, 0.9f, 1.5f);
         var impacts = systems.AddComponent<ImpactEffects>();
         Set(impacts, "hits", hits);
-        Set(impacts, "cars", one.GetComponent<CarVisual>(), two.GetComponent<CarVisual>());
+        Set(impacts, "cars", System.Array.ConvertAll(placed, car => (Object)car.GetComponent<CarVisual>()));
+        ParticleSystem confetti = BuildConfetti();
+        Set(impacts, "confetti", confetti);
         Set(impacts, "starBits", starBits);
         Set(impacts, "view", view);
         Set(impacts, "match", match);
@@ -672,7 +682,7 @@ public static class BuildScene
         Set(sequence, "burst", BuildBurst());
         Set(sequence, "starBits", starBits);
         Set(sequence, "screwBits", BuildBits("Screws", "Screw", 0.35f, 0.6f, 1.2f, 1.9f));
-        Set(sequence, "confetti", BuildConfetti());
+        Set(sequence, "confetti", confetti);
         Set(match, "hitSequence", sequence);
 
         EditorSceneManager.SaveScene(scene, ScenePath);
@@ -930,17 +940,17 @@ public static class BuildScene
         Set(menu, "stage", stage);
     }
 
-    /// Orange Bühne mit allen vier Figuren für das Hauptmenü, weit unter den Spielfeldern.
+    /// Orange Bühne mit allen vier Fahrern für das Hauptmenü, weit unter den Spielfeldern.
     static MenuStage BuildStage(Camera gameView, Maps maps)
     {
         var stage = new GameObject("Menu Stage").AddComponent<MenuStage>();
         stage.transform.position = new Vector3(0f, -300f, 0f);
         Transform set = Child(stage.transform, "Set", Vector3.zero);
         Model("Arena", "Backdrop", set, Vector3.zero).GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
-        BuildShowCar(set, true, new Vector3(-5.0f, 0f, 0.4f), 148f, 0f);
-        BuildShowCar(set, false, new Vector3(5.0f, 0f, 0.4f), 212f, 2.6f);
-        PlaceFan(set, "Duck", new Vector3(-7.5f, 0f, 4.6f), 158f, 1.25f);
-        PlaceFan(set, "Frog", new Vector3(7.5f, 0f, 4.6f), 202f, 1.25f);
+        BuildShowCar(set, 0, new Vector3(-4.7f, 0f, 0.2f), 148f, 0f);
+        BuildShowCar(set, 1, new Vector3(4.7f, 0f, 0.2f), 212f, 2.6f);
+        BuildShowCar(set, 2, new Vector3(7.25f, 0f, 3.7f), 206f, 4.1f);
+        BuildShowCar(set, 3, new Vector3(-7.25f, 0f, 3.7f), 154f, 1.3f);
 
         ParticleSystem confetti = NewParticles("Falling Confetti", "Confetti", PrimitiveMesh(PrimitiveType.Quad));
         confetti.transform.SetParent(set, false);
@@ -996,9 +1006,9 @@ public static class BuildScene
     }
 
     /// Scooter ohne Fahrlogik, nur zum Anschauen.
-    static void BuildShowCar(Transform parent, bool bull, Vector3 position, float turn, float offset)
+    static void BuildShowCar(Transform parent, int player, Vector3 position, float turn, float offset)
     {
-        Transform root = Child(parent, bull ? "Show Boller" : "Show Frieda", position);
+        Transform root = Child(parent, "Show " + Drivers.NameOf(player), position);
         root.localRotation = Quaternion.Euler(0f, turn, 0f);
         root.localScale = Vector3.one * 1.12f;
         Transform body = Child(root, "Body", Vector3.zero);
@@ -1008,9 +1018,9 @@ public static class BuildScene
         for (int i = 0; i < 2; i++)
             Model("Car", "Scooter_Lid", body, new Vector3(i == 0 ? -0.5f : 0.5f, 0.86f, 1.05f)).transform.localRotation = Quaternion.Euler(-14f, 0f, i == 0 ? -8f : 8f);
         Transform head = Child(body, "Head", new Vector3(0f, 1.5f, -0.24f));
-        if (!bull) Repaint(root.gameObject, ("PlayerOne", "PlayerTwo"), ("Stripe", "PlayerTwo"));
+        PaintCar(root.gameObject, ring, player);
         var show = root.gameObject.AddComponent<ShowCar>();
-        Set(show, "driver", SeatDriver(body, bull));
+        Set(show, "driver", SeatDriver(body, player));
         Set(show, "body", body);
         Set(show, "ring", ring.transform);
         Set(show, "head", head);
@@ -1032,6 +1042,7 @@ public static class BuildScene
             arms[i] = Model("Fans", who + "_Arm", look.transform, new Vector3((i == 0 ? -1f : 1f) * (who == "Frog" ? 0.36f : 0.40f), 0.82f, 0f)).transform;
         Set(fan, "look", look.transform);
         Set(fan, "arms", arms);
+        SetInt(fan, "player", who == "Frog" ? 2 : 3);
         SetFloat(fan, "tempo", who == "Frog" ? 0.85f : 1.1f);
     }
 
@@ -1445,7 +1456,7 @@ public static class BuildScene
     static ArenaMap BuildPlayroom()
     {
         ArenaMap map = NewMap("Playroom", "Spielzimmer", "Drei Ringtürme, viel Teppich, keine Ausreden.", new ArenaOutline(ArenaRadius, ArenaRadius, ArenaRadius), out Transform items,
-            new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f));
+            new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(4.5f, 0f, 10.5f), new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f));
         map.look = NewLook("Smoke", Palette.SkidOnRug);
         Spread(Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -RugPile, 0f)));
         for (int i = 0; i < 3; i++)
@@ -1467,7 +1478,7 @@ public static class BuildScene
     static ArenaMap BuildKitchen()
     {
         ArenaMap map = NewMap("Kitchen Table", "Küchentisch", "Runter vom Tisch, raus aus der Runde.", new ArenaOutline(21f, 15f, 7f), out Transform items,
-            new Vector3(-15f, 0f, -1.5f), new Vector3(15f, 0f, -1.5f), new Vector3(0f, 0f, -11f));
+            new Vector3(-15f, 0f, -1.5f), new Vector3(15f, 0f, -1.5f), new Vector3(0f, 0f, -11f), new Vector3(2.8f, 0f, 12.2f));
         map.openEdge = true;
         map.shrinksObstacles = true;
         map.look = NewLook("Smoke", Palette.SkidOnRug);
@@ -1517,7 +1528,7 @@ public static class BuildScene
     static ArenaMap BuildBath()
     {
         ArenaMap map = NewMap("Bathtub", "Badewanne", "Nass ist glatt. Und der Abfluss zieht.", new ArenaOutline(21f, 14f, 14f), out Transform items,
-            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(0f, 0f, -10.5f));
+            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(2.3f, 0f, 9.6f));
         map.shrinksObstacles = true;
         map.look = NewLook("WaterDust", Palette.SkidOnWater);
         map.look.sunColor = Palette.BathSun;
@@ -1558,10 +1569,10 @@ public static class BuildScene
     static ArenaMap BuildSandbox()
     {
         ArenaMap map = NewMap("Sandbox", "Sandkasten", "Tiefer Sand bremst. Bleib in den Spuren.", new ArenaOutline(21f, 14.5f, 1.5f), out Transform items,
-            new Vector3(-13.2f, 0f, 0f), new Vector3(13.2f, 0f, 0f), new Vector3(0f, 0f, -11.5f));
-        // Beide starten in der festen Spur und fahren im Uhrzeigersinn um die Burg.
-        map.spawnPoints[0].rotation = Quaternion.identity;
-        map.spawnPoints[1].rotation = Quaternion.Euler(0f, 180f, 0f);
+            new Vector3(-13.2f, 0f, 0f), new Vector3(13.2f, 0f, 0f), new Vector3(0f, 0f, -11.5f), new Vector3(0f, 0f, 11.5f));
+        // Alle starten in der festen Spur und fahren im Uhrzeigersinn um die Burg.
+        var turns = new[] { 0f, 180f, -90f, 90f };
+        for (int i = 0; i < turns.Length; i++) map.spawnPoints[i].rotation = Quaternion.Euler(0f, turns[i], 0f);
         map.shrinksObstacles = true;
         map.look = NewLook("SandDust", Palette.SkidOnSand, "Sand");
         map.look.alwaysLeavesTracks = true;
@@ -1618,7 +1629,9 @@ public static class BuildScene
     static ArenaMap BuildDesk()
     {
         ArenaMap map = NewMap("Night Shift", "Nachtschicht", "Deine Lampen verraten dich.", new ArenaOutline(20f, 14f, 4f), out Transform items,
-            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(0f, 0f, -10.5f));
+            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(-3.7f, 0f, -10.4f), new Vector3(-3.7f, 0f, 10.4f));
+        // Von unten links an der Rampe vorbei.
+        map.spawnPoints[2].rotation = Quaternion.Euler(0f, -27f, 0f);
         map.shrinksObstacles = true;
         map.look = NewLook("NightDust", Palette.SkidOnMat);
         map.look.headlights = true;
@@ -1759,41 +1772,71 @@ public static class BuildScene
         return panel;
     }
 
-    static GameObject PlaceCar(GameObject prefab, string name, int number, Transform spawn)
+    static GameObject PlaceCar(GameObject prefab, int player, Transform spawn)
     {
         var car = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-        car.name = name;
+        car.name = "Car Player " + (player + 1);
         car.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
-        if (number == 2) Repaint(car, ("PlayerOne", "PlayerTwo"), ("Stripe", "PlayerTwo"));
-        Set(car.GetComponent<CarVisual>(), "driver", SeatDriver(car.transform.Find("Visual/Body"), number == 1));
+        PaintCar(car, car.transform.Find("Visual/Scooter_Ring").gameObject, player);
+        Set(car.GetComponent<CarVisual>(), "driver", SeatDriver(car.transform.Find("Visual/Body"), player));
         return car;
     }
 
-    /// Setzt die Plüschfigur in den Scooter. Boller lenkt mit links und reckt die Faust, Frieda wedelt mit beiden Flügeln.
-    static Driver SeatDriver(Transform body, bool bull)
+    /// Lack in der Spielerfarbe. Nur Boller hat Rennstreifen, nur die Ente sitzt im Donut.
+    static void PaintCar(GameObject car, GameObject ring, int player)
     {
-        string who = bull ? "Bull" : "Penguin";
+        if (player == 0) return;
+        string paint = new[] { "PlayerOne", "PlayerTwo", "PlayerThree", "PlayerFour" }[player];
+        Repaint(car, ("PlayerOne", paint), ("Stripe", paint));
+        if (player != 3) return;
+        ring.GetComponent<MeshFilter>().sharedMesh = ModelMesh("Car", "Donut_Ring");
+        Material[] slots = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath("Car")).transform.Find("Donut_Ring").GetComponent<MeshRenderer>().sharedMaterials;
+        ring.GetComponent<MeshRenderer>().sharedMaterials = System.Array.ConvertAll(slots, m => Materials[m.name]);
+    }
+
+    /// Haltung einer Plüschfigur am Steuer. Winkel in Grad, je links und rechts.
+    sealed class Seat
+    {
+        public string who, armFile = "Drivers";
+        public Vector3 eye, shoulder = new Vector3(0.31f, 1.32f, -0.2f);
+        public Vector3 left, right;
+        public float waveLeft, waveRight, lidLeft, lidRight;
+    }
+
+    /// Boller lenkt mit links und reckt die Faust, Frieda wedelt mit beiden Flügeln, der Frosch winkt lässig, die Ente hält das Lenkrad fest.
+    static readonly Seat[] Seats =
+    {
+        new Seat { who = "Bull", eye = new Vector3(0.205f, 0.735f, 0.345f), left = new Vector3(82f, 24f, 0f), right = new Vector3(6f, 0f, -34f), waveLeft = 3f, waveRight = 9f, lidLeft = -14f, lidRight = -34f },
+        new Seat { who = "Penguin", eye = new Vector3(0.2f, 0.69f, 0.335f), left = new Vector3(-6f, 0f, 38f), right = new Vector3(-6f, 0f, -44f), waveLeft = 16f, waveRight = 16f, lidLeft = -80f, lidRight = -80f },
+        new Seat { who = "Frog", armFile = "Fans", eye = new Vector3(0.30f, 0.78f, 0.13f), left = new Vector3(82f, 24f, 0f), right = new Vector3(4f, 0f, -48f), waveLeft = 3f, waveRight = 14f, lidLeft = -16f, lidRight = -26f },
+        new Seat { who = "Duck", armFile = "Fans", eye = new Vector3(0.19f, 0.59f, 0.30f), left = new Vector3(80f, 26f, 0f), right = new Vector3(80f, -26f, 0f), waveLeft = 4f, waveRight = 4f, lidLeft = -30f, lidRight = -30f }
+    };
+
+    /// Setzt die Plüschfigur in den Scooter.
+    static Driver SeatDriver(Transform body, int player)
+    {
+        Seat seat = Seats[player];
+        string who = seat.who;
         Transform head = body.Find("Head");
         var driver = Model("Drivers", who + "_Body", body, Vector3.zero).AddComponent<Driver>();
         Model("Drivers", who + "_Head", head, Vector3.zero);
         var arms = new Object[2];
         var lids = new Object[2];
-        Vector3 eye = bull ? new Vector3(0.205f, 0.735f, 0.345f) : new Vector3(0.2f, 0.69f, 0.335f);
         for (int i = 0; i < 2; i++)
         {
             float side = i == 0 ? -1f : 1f;
-            arms[i] = Model("Drivers", who + "_Arm", body, new Vector3(side * 0.31f, 1.32f, -0.2f)).transform;
-            lids[i] = Model("Drivers", who + "_Lid", head, new Vector3(side * eye.x, eye.y, eye.z)).transform;
+            arms[i] = Model(seat.armFile, who + "_Arm", body, new Vector3(side * seat.shoulder.x, seat.shoulder.y, seat.shoulder.z)).transform;
+            lids[i] = Model("Drivers", who + "_Lid", head, new Vector3(side * seat.eye.x, seat.eye.y, seat.eye.z)).transform;
         }
         Set(driver, "arms", arms);
         Set(driver, "lids", lids);
-        SetArray(driver, "restPose", bull ? new Vector3(82f, 24f, 0f) : new Vector3(-6f, 0f, 38f), bull ? new Vector3(6f, 0f, -34f) : new Vector3(-6f, 0f, -44f));
-        SetArray(driver, "wave", bull ? 3f : 16f, bull ? 9f : 16f);
-        SetArray(driver, "lidRest", bull ? -14f : -80f, bull ? -34f : -80f);
+        SetArray(driver, "restPose", seat.left, seat.right);
+        SetArray(driver, "wave", seat.waveLeft, seat.waveRight);
+        SetArray(driver, "lidRest", seat.lidLeft, seat.lidRight);
         return driver;
     }
 
-    static PartyCamera BuildCamera(Transform one, Transform two)
+    static PartyCamera BuildCamera(Object[] cars)
     {
         var go = new GameObject("Main Camera") { tag = "MainCamera" };
         var camera = go.AddComponent<Camera>();
@@ -1808,7 +1851,7 @@ public static class BuildScene
         go.transform.rotation = Quaternion.Euler(56f, 0f, 0f);
         go.transform.position = -go.transform.forward * 36f;
         var party = go.AddComponent<PartyCamera>();
-        Set(party, "targets", one, two);
+        Set(party, "cars", cars);
 
         var volume = new GameObject("Look").AddComponent<Volume>();
         volume.isGlobal = true;

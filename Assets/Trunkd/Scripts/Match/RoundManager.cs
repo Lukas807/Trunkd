@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Trunkd
 {
     public enum RoundPhase { Menu, Countdown, Playing, HitMoment, RoundOver, MatchOver }
 
-    /// <summary>Local: beide an diesem PC. Host: rechnet online für beide. Guest: folgt dem Host.</summary>
+    /// <summary>Local: alle an diesem PC. Host: rechnet online für alle. Guest: folgt dem Host.</summary>
     public enum MatchRole { Local, Host, Guest }
 
-    /// <summary>Steuert den Ablauf: Menü, Countdown, Runde, Treffer-Moment, Ergebnis, nächste Runde, Matchende, Revanche.</summary>
+    /// <summary>
+    /// Steuert den Ablauf: Menü, Countdown, Runde, Treffer-Moment, Ergebnis, nächste Runde, Matchende, Revanche.
+    /// Wer gerammt wird oder herunterfällt, scheidet aus. Den Punkt bekommt, wer als Letzter übrig ist.
+    /// </summary>
     public sealed class RoundManager : MonoBehaviour
     {
         const int Nobody = -1;
@@ -18,9 +22,11 @@ namespace Trunkd
         const float SequenceGrace = 0.4f;
         /// <summary>So tief unter der Tischkante gilt ein Auto als heruntergefallen.</summary>
         const float FallDepth = 2.5f;
+        /// <summary>So tief unter dem Feld verschwindet ein ausgeschiedenes Auto ganz.</summary>
+        const float VanishDepth = 40f;
 
         [SerializeField] MatchRules rules;
-        [SerializeField] CarController[] cars = new CarController[2];
+        [SerializeField] CarController[] cars;
         [SerializeField] PlayerInputHub input;
         [SerializeField] HitDetector hits;
         [SerializeField] CarRespawner respawner;
@@ -32,27 +38,45 @@ namespace Trunkd
         [SerializeField] SkidMarks marks;
 
         float phaseTime;
-        int pendingAttacker = Nobody;
+        /// <summary>Volltreffer, die noch kurz auf einen Gegentreffer warten.</summary>
+        readonly List<(int attacker, int victim)> pendingHits = new List<(int, int)>();
+        PlayerSet pendingLosers;
         float pendingTime;
         int setup;
         int attackerOfHit = Nobody;
+        int victimOfHit = Nobody;
+        /// <summary>Wer ab der nächsten Runde mitspielt.</summary>
+        PlayerSet invited = PlayerSet.FirstOnes(2);
         float resultWaitsSince;
 
         /// <summary>Der Gast möchte die Treffer-Szene überspringen oder eine Revanche.</summary>
         public event Action ContinueRequested;
 
+        /// <summary>Dieser Spieler ist ausgeschieden, ohne dass die große Treffer-Szene läuft. true = heruntergefallen.</summary>
+        public event Action<int, bool> KnockedOut;
+
         public MatchRole Role { get; private set; }
         public bool IsOnline => Role != MatchRole.Local;
+        /// <summary>Eigener Platz im Online-Spiel, sonst -1.</summary>
+        public int OnlineSeat => IsOnline ? input.OnlinePlayer : Nobody;
+        /// <summary>Wer in dieser Runde mitspielt.</summary>
+        public PlayerSet Players { get; private set; } = PlayerSet.FirstOnes(2);
+        /// <summary>Wer in dieser Runde noch nicht ausgeschieden ist.</summary>
+        public PlayerSet Alive { get; private set; } = PlayerSet.FirstOnes(2);
+        /// <summary>So viele spielen an diesem PC.</summary>
+        public int LocalPlayers { get; private set; } = 2;
         public MatchRules Rules => rules;
         public bool IsPaused { get; private set; }
         public Maps Maps => maps;
         /// <summary>Gewähltes Spielfeld. <see cref="Maps.Count"/> bedeutet: jede Runde ein anderes.</summary>
         public int MapChoice { get; private set; }
         public bool ChangesMapEveryRound => MapChoice >= maps.Count;
-        /// <summary>Der Verlierer der Runde wurde nicht gerammt, sondern ist heruntergefallen.</summary>
-        public bool WonByFall => RoundWinner >= 0 && attackerOfHit == Nobody;
+        /// <summary>Der letzte Gegner wurde nicht gerammt, sondern ist heruntergefallen.</summary>
+        public bool WonByFall => RoundWinner >= 0 && attackerOfHit == Nobody && victimOfHit != Nobody;
+        /// <summary>Wer zuletzt getroffen wurde oder heruntergefallen ist, sonst -1.</summary>
+        public int LastVictim => victimOfHit;
         /// <summary>Wer diese Runde gewinnt, gewinnt vielleicht schon das Match.</summary>
-        public bool IsMatchPoint => Mathf.Max(Score.RoundsOf(0), Score.RoundsOf(1)) == rules.roundsToWin - 1;
+        public bool IsMatchPoint => Score.IsMatchPoint;
         /// <summary>Im Treffer-Moment nicht, weil dort Start die Szene überspringt.</summary>
         public bool CanPause => !IsPaused && Phase != RoundPhase.Menu && Phase != RoundPhase.HitMoment;
         public RoundPhase Phase { get; private set; }
@@ -71,7 +95,7 @@ namespace Trunkd
         public float TimeUntilShrink => Mathf.Max(0f, rules.shrinkAfter - RoundTime);
 
         float timeScaleBeforePause;
-        float IntroTime => RoundNumber == 1 && Score.RoundsOf(0) + Score.RoundsOf(1) == 0 && !replay ? rules.introTime : 0f;
+        float IntroTime => RoundNumber == 1 && !replay ? rules.introTime : 0f;
         bool replay;
 
         void OnEnable() => hits.Hit += OnHit;
@@ -121,12 +145,35 @@ namespace Trunkd
             Enter(RoundPhase.Countdown);
         }
 
-        public void StartOnlineMatch(MatchRole role)
+        /// <summary>Legt fest, wie viele an diesem PC spielen.</summary>
+        public void SetLocalPlayers(int count)
+        {
+            LocalPlayers = Mathf.Clamp(count, 2, PlayerSet.Max);
+            invited = PlayerSet.FirstOnes(LocalPlayers);
+            input.SetPlayers(LocalPlayers);
+            if (Phase == RoundPhase.Menu) ResetRound();
+        }
+
+        /// <param name="seat">Eigener Platz, der Gastgeber sitzt auf 0.</param>
+        public void StartOnlineMatch(MatchRole role, int seat, PlayerSet players)
         {
             Role = role;
+            invited = players;
             input.IsOnline = true;
-            input.OnlinePlayer = role == MatchRole.Host ? 0 : 1;
+            input.OnlinePlayer = seat;
+            input.SetPlayers(PlayerSet.Max);
             StartMatch();
+        }
+
+        /// <summary>Beim Gastgeber: Wer weg ist, verschwindet sofort. Wer neu ist, fährt ab der nächsten Runde mit.</summary>
+        public void SetOnlinePlayers(PlayerSet present)
+        {
+            invited = present;
+            RemoveMissing(present);
+            if (Phase != RoundPhase.Playing || Alive.Count > 1) return;
+            attackerOfHit = victimOfHit = Nobody;
+            RoundWinner = Alive.First;
+            ShowResult();
         }
 
         public void EndOnlineMatch()
@@ -134,6 +181,8 @@ namespace Trunkd
             SetPaused(false);
             Role = MatchRole.Local;
             input.IsOnline = false;
+            input.SetPlayers(LocalPlayers);
+            invited = PlayerSet.FirstOnes(LocalPlayers);
             OpenMenu();
         }
 
@@ -149,10 +198,13 @@ namespace Trunkd
         {
             setup++;
             hitStop.End();
-            attackerOfHit = Nobody;
+            attackerOfHit = victimOfHit = Nobody;
             RoundTime = 0f;
             RoundWinner = Nobody;
-            pendingAttacker = Nobody;
+            ForgetHits();
+            for (int player = 0; player < cars.Length; player++)
+                if (invited.Contains(player) && !Players.Contains(player)) Score.Clear(player);
+            Players = Alive = invited;
             arena.SetProgress(0f);
             // Beim Gast bestimmt der Gastgeber das Spielfeld, siehe FollowNewRound.
             if (Role != MatchRole.Guest) maps.Show(ChangesMapEveryRound ? (RoundNumber - 1) % maps.Count : MapChoice);
@@ -160,7 +212,13 @@ namespace Trunkd
             if (maps.Current.sand != null) marks.Clear();
             keys.Restore();
             respawner.enabled = Role != MatchRole.Guest;
-            respawner.PlaceAtStart();
+            respawner.PlaceAtStart(Players);
+        }
+
+        void ForgetHits()
+        {
+            pendingHits.Clear();
+            pendingLosers = default;
         }
 
         void Enter(RoundPhase phase)
@@ -176,6 +234,8 @@ namespace Trunkd
         void Update()
         {
             if (IsPaused && !IsOnline) return;
+            foreach (CarController car in cars)
+                if (car.IsOut && car.transform.position.y < -VanishDepth) car.gameObject.SetActive(false);
             phaseTime += Phase == RoundPhase.HitMoment ? Time.unscaledDeltaTime : Time.deltaTime;
             if (Role == MatchRole.Guest)
             {
@@ -228,55 +288,132 @@ namespace Trunkd
         void UpdatePlaying()
         {
             AdvanceRound();
-            if (pendingAttacker == Nobody)
+            if (pendingHits.Count == 0)
             {
                 if (maps.Current.openEdge) NoticeFalls();
                 return;
             }
             pendingTime += Time.deltaTime;
-            if (pendingTime > rules.tieWindow) DecideRound(pendingAttacker);
+            if (pendingTime > rules.tieWindow) DecideHits();
         }
 
-        /// <summary>Runter vom Tisch, raus aus der Runde. Fallen beide zusammen, wird wiederholt.</summary>
+        /// <summary>Runter vom Tisch, raus aus der Runde. Bleibt niemand übrig, wird wiederholt.</summary>
         void NoticeFalls()
         {
-            bool oneFell = cars[0].transform.position.y < -FallDepth, twoFell = cars[1].transform.position.y < -FallDepth;
-            if (oneFell && twoFell) Enter(RoundPhase.RoundOver);
-            else if (oneFell || twoFell)
+            int before = Alive.Count;
+            for (int player = 0; player < cars.Length; player++)
             {
-                RoundWinner = oneFell ? 1 : 0;
+                if (!Alive.Contains(player) || cars[player].transform.position.y > -FallDepth) continue;
+                victimOfHit = player;
+                KnockOut(player, true);
+            }
+            if (Alive.Count == before || Alive.Count > 1) return;
+            RoundWinner = Alive.First;
+            if (RoundWinner == Nobody) Enter(RoundPhase.RoundOver);
+            else
+            {
+                attackerOfHit = Nobody;
                 ShowResult();
             }
         }
 
         /// <summary>Der Gast sieht Rempler sofort, aber nur der Gastgeber entscheidet.</summary>
-        void OnHit(int attacker)
+        void OnHit(int attacker, int victim)
         {
-            if (Role != MatchRole.Guest) ReportHit(attacker);
+            if (Role != MatchRole.Guest) ReportHit(attacker, victim);
         }
 
-        /// <summary>Nimmt einen gültigen Treffer an und wartet kurz ab, ob der andere gleichzeitig trifft.</summary>
-        public void ReportHit(int attacker)
+        /// <summary>Nimmt einen gültigen Treffer an und wartet kurz ab, ob jemand gleichzeitig trifft.</summary>
+        public void ReportHit(int attacker, int victim)
         {
-            if (Phase != RoundPhase.Playing) return;
-            if (pendingAttacker == Nobody)
+            if (Phase != RoundPhase.Playing || !Alive.Contains(attacker) || !Alive.Contains(victim)) return;
+            int loser = rules.LoserOfHit(attacker, victim);
+            if (pendingLosers.Contains(loser)) return;
+            if (pendingHits.Count == 0) pendingTime = 0f;
+            pendingHits.Add((attacker, victim));
+            pendingLosers = pendingLosers.With(loser);
+            if (Alive.Without(pendingLosers).IsEmpty) Enter(RoundPhase.RoundOver);
+        }
+
+        /// <summary>Wer getroffen wurde, ist raus. Für den Treffer, nach dem nur noch einer übrig ist, gibt es die große Szene.</summary>
+        void DecideHits()
+        {
+            PlayerSet left = Alive.Without(pendingLosers);
+            int finale = left.Count > 1 ? -1 : pendingHits.FindIndex(hit => hit.attacker == left.First || hit.victim == left.First);
+            for (int i = 0; i < pendingHits.Count; i++)
             {
-                pendingAttacker = attacker;
-                pendingTime = 0f;
+                (int attacker, int victim) = pendingHits[i];
+                if (i == finale) continue;
+                int loser = rules.LoserOfHit(attacker, victim);
+                KnockOut(loser, false, loser == victim ? attacker : victim);
             }
-            else if (pendingAttacker != attacker)
+            (int attacker, int victim) last = finale >= 0 ? pendingHits[finale] : (Nobody, Nobody);
+            ForgetHits();
+            if (left.Count > 1) return;
+            if (finale >= 0) PlayFinale(last.attacker, last.victim, left.First);
+            else
             {
-                Enter(RoundPhase.RoundOver);
+                // Die letzten beiden haben sich gegenseitig erwischt, ein Dritter bleibt übrig.
+                attackerOfHit = victimOfHit = Nobody;
+                RoundWinner = left.First;
+                ShowResult();
             }
         }
 
-        void DecideRound(int attacker)
+        void PlayFinale(int attacker, int victim, int winner)
         {
-            RoundWinner = rules.WinnerOfHit(attacker);
+            RoundWinner = winner;
+            Alive = default(PlayerSet).With(winner);
             attackerOfHit = attacker;
+            victimOfHit = victim;
             respawner.enabled = false;
             Enter(RoundPhase.HitMoment);
-            hitSequence.Play(cars[attacker], cars[1 - attacker]);
+            hitSequence.Play(cars[attacker], cars[victim]);
+        }
+
+        /// <param name="by">Wer ihn getroffen hat. Weiß man es nicht, gilt der Nächste.</param>
+        void KnockOut(int player, bool fell, int by = Nobody)
+        {
+            Alive = Alive.Without(player);
+            CarController car = cars[player];
+            if (!fell)
+            {
+                if (by == Nobody) by = NearestTo(player);
+                Vector3 push = by == Nobody ? car.transform.right : car.transform.position - cars[by].transform.position;
+                push.y = 0f;
+                hitSequence.Launch(car, push.sqrMagnitude > 0.01f ? push.normalized : car.transform.right);
+            }
+            car.DropOut();
+            KnockedOut?.Invoke(player, fell);
+        }
+
+        int NearestTo(int player)
+        {
+            int nearest = Nobody;
+            float least = float.PositiveInfinity;
+            for (int other = 0; other < cars.Length; other++)
+            {
+                float distance = (cars[other].transform.position - cars[player].transform.position).sqrMagnitude;
+                if (other == player || !cars[other].IsDriving || distance >= least) continue;
+                least = distance;
+                nearest = other;
+            }
+            return nearest;
+        }
+
+        /// <summary>Nimmt alle vom Feld, die nicht mehr da sind.</summary>
+        void RemoveMissing(PlayerSet present)
+        {
+            for (int player = 0; player < cars.Length; player++)
+            {
+                if (!Players.Contains(player) || present.Contains(player)) continue;
+                Players = Players.Without(player);
+                Alive = Alive.Without(player);
+                cars[player].gameObject.SetActive(false);
+                if (pendingHits.RemoveAll(hit => hit.attacker == player || hit.victim == player) == 0) continue;
+                pendingLosers = default;
+                foreach ((int attacker, int victim) in pendingHits) pendingLosers = pendingLosers.With(rules.LoserOfHit(attacker, victim));
+            }
         }
 
         void ShowResult()
@@ -297,8 +434,10 @@ namespace Trunkd
             RoundNumber = (byte)RoundNumber,
             RoundWinner = (sbyte)RoundWinner,
             Attacker = (sbyte)attackerOfHit,
-            ScoreOne = (byte)Score.RoundsOf(0),
-            ScoreTwo = (byte)Score.RoundsOf(1),
+            Victim = (sbyte)victimOfHit,
+            Players = Players,
+            Alive = Alive,
+            Scores = Score.Packed,
             Replay = replay,
             Map = (byte)maps.Index,
             Keys = keys.Mask
@@ -309,18 +448,21 @@ namespace Trunkd
         {
             if (Role != MatchRole.Guest) return;
             if (host.Setup != setup) FollowNewRound(host);
+            RemoveMissing(host.Players);
+            FollowKnockouts(host);
 
             switch (host.Phase)
             {
                 case RoundPhase.HitMoment when Phase != RoundPhase.HitMoment:
-                    DecideRound(host.Attacker);
+                    PlayFinale(host.Attacker, host.Victim, host.RoundWinner);
                     break;
                 case RoundPhase.RoundOver or RoundPhase.MatchOver when Phase != host.Phase:
                     if (hitSequence.IsPlaying && !WaitedForSequence()) return;
                     hitSequence.Skip();
                     RoundWinner = host.RoundWinner;
                     attackerOfHit = host.Attacker;
-                    Score.Set(host.ScoreOne, host.ScoreTwo);
+                    victimOfHit = host.Victim;
+                    Score.Packed = host.Scores;
                     Enter(host.Phase);
                     break;
                 case RoundPhase.Countdown or RoundPhase.Playing:
@@ -338,13 +480,25 @@ namespace Trunkd
             hitSequence.Skip();
             arena.SetProgress(0f);
             maps.Show(host.Map);
-            Score.Set(host.ScoreOne, host.ScoreTwo);
+            invited = host.Players;
             RoundNumber = host.RoundNumber;
             replay = host.Replay;
             ResetRound();
+            Score.Packed = host.Scores;
             setup = host.Setup;
             resultWaitsSince = 0f;
             Enter(RoundPhase.Countdown);
+        }
+
+        /// <summary>Wer beim Gastgeber ausgeschieden ist, fliegt auch hier. Die beiden aus der Treffer-Szene übernimmt diese selbst.</summary>
+        void FollowKnockouts(MatchState host)
+        {
+            for (int player = 0; player < cars.Length; player++)
+            {
+                if (!Alive.Contains(player) || host.Alive.Contains(player)) continue;
+                if (host.Phase == RoundPhase.HitMoment && (player == host.Attacker || player == host.Victim)) continue;
+                KnockOut(player, cars[player].transform.position.y < -1f);
+            }
         }
 
         bool WaitedForSequence()

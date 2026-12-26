@@ -1,6 +1,6 @@
 # Trunk'd
 
-Kleines, chaotisches Party-Minispiel für zwei Spieler, an einem Bildschirm oder online: Boller und Frieda rammen sich mit Aufzieh-Scootern durch Spielzimmer, Küche, Bad, Garten und Büro. Düse dem Gegner mit Vollgas in die Seite!
+Kleines, chaotisches Party-Minispiel für zwei bis vier Spieler, an einem Bildschirm oder online: Boller, Frieda, Frosch und Ente rammen sich mit Aufzieh-Scootern durch Spielzimmer, Küche, Bad, Garten und Büro. Düse dem Gegner mit Vollgas in die Seite!
 
 - **Unity** 6000.7.0f1 (LTS), URP, Input System
 - **Szene** `Assets/Trunkd/Scenes/Game.unity`
@@ -13,11 +13,14 @@ Kleines, chaotisches Party-Minispiel für zwei Spieler, an einem Bildschirm oder
 2. Die ZIP-Datei komplett entpacken.
 3. `Trunkd.exe` starten. Windows warnt eventuell, weil das Spiel nicht signiert ist: „Weitere Informationen“ > „Trotzdem ausführen“.
 
-### Online gegeneinander
+### Online mit bis zu vier Freunden
 
-1. Beide brauchen dieselbe Version und Internet.
-2. Einer wählt **Online spielen > Spiel erstellen** und schickt den Code an den anderen.
-3. Der andere wählt **Online spielen > Mit Code beitreten** und tippt den Code ein. Das Match startet von selbst.
+1. Alle brauchen dieselbe Version und Internet.
+2. Einer wählt **Online spielen > Spiel erstellen**, sucht ein Spielfeld aus und schickt den Code an die anderen.
+3. Die anderen wählen **Online spielen > Mit Code beitreten** und tippen den Code ein. Im Warteraum sieht jeder, wer schon da ist.
+4. Sind alle da, wählt der Gastgeber **Los geht's**.
+
+Wer später kommt oder rausfliegt, tritt mit demselben Code bei und fährt ab der nächsten Runde mit. Geht einer, spielen die anderen weiter, solange noch zwei da sind. Geht der Gastgeber, ist das Spiel für alle zu Ende.
 
 Am Router muss nichts eingestellt werden, ein Konto ist nicht nötig. Die Verbindung läuft über Unitys Vermittlungsserver. Unity vergibt dafür eine anonyme Spielerkennung und sieht wie jeder Online-Dienst die IP-Adresse.
 
@@ -31,11 +34,15 @@ oder in Unity über File > Build Profiles.
 
 ## Steuerung
 
-| | Spieler 1: Boller (rot) | Spieler 2: Frieda (blau) |
-|---|---|---|
-| Tastatur | W A S D | Pfeiltasten |
-| Nitro | Leertaste | Strg rechts, Ziffernblock 0 oder Punkt |
-| Gamepad | zweites angeschlossenes | erstes angeschlossenes |
+An einem PC teilen sich die ersten beiden die Tastatur, Spieler 3 und 4 brauchen je ein Gamepad:
+
+| | Spieler 1: Boller (rot) | Spieler 2: Frieda (blau) | Spieler 3: Frosch (grün) | Spieler 4: Ente (Donut) |
+|---|---|---|---|---|
+| Tastatur | W A S D | Pfeiltasten | – | – |
+| Nitro | Leertaste | Strg rechts, Ziffernblock 0 oder Punkt | X oder RB | X oder RB |
+| Gamepad zu zweit | zweites | erstes | | |
+| Gamepad zu dritt | drittes | zweites | erstes | |
+| Gamepad zu viert | viertes | drittes | erstes | zweites |
 
 Online steuert jeder sein Auto mit WASD, Pfeiltasten oder Gamepad und zündet Nitro mit jeder der Nitrotasten. Esc öffnet dort das Menü, das Match läuft aber weiter.
 
@@ -43,12 +50,13 @@ Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick 
 
 ## Regeln
 
-- Nur ein **Volltreffer** gewinnt die Runde: mit Schwung und ziemlich gerade in die linke oder rechte Seite des Gegners, vorwärts oder rückwärts. Heck und Nase zählen nie.
+- Nur ein **Volltreffer** haut den Gegner raus: mit Schwung und ziemlich gerade in die linke oder rechte Seite des Gegners, vorwärts oder rückwärts. Heck und Nase zählen nie.
 - Alles andere ist nur ein Rempler: „gestreift“ (kurzes Quietschen, der Kopf nickt) oder „satt“ (dumpfer Schlag, Sterne, beide prallen ab).
 - Wer scharf lenkt oder hart bremst, rutscht: Die Reifen quietschen, qualmen und ziehen Spuren.
-- Wer zuerst drei Runden hat, gewinnt das Match. Treffen beide gleichzeitig, wird die Runde wiederholt.
+- Wer getroffen wird, ist für diese Runde raus. **Der Letzte bekommt den Punkt**, zu zweit also gleich der erste Volltreffer.
+- Wer zuerst drei Runden hat, gewinnt das Match. Treffen sich zwei gleichzeitig, sind beide raus. Bleibt niemand übrig, wird die Runde wiederholt.
 - **Nitro** macht für etwa anderthalb Sekunden deutlich schneller. Der Tank füllt sich langsam von selbst, schnell beim Driften und ganz mit einem goldenen Schlüssel.
-- Eine Bande umgibt die Arena, niemand kann herausfallen. Nur der Küchentisch ist offen: Wer dort herunterfällt, verliert die Runde. Gerät ein Auto doch einmal dahinter, kommt es nach 1,5 Sekunden zurück und ist kurz geschützt (es blinkt).
+- Eine Bande umgibt die Arena, niemand kann herausfallen. Nur der Küchentisch ist offen: Wer dort herunterfällt, ist raus. Gerät ein Auto doch einmal dahinter, kommt es nach 1,5 Sekunden zurück und ist kurz geschützt (es blinkt).
 - Nach 60 Sekunden rückt die Bande nach innen, bis die Arena halb so breit ist. Auf dem Küchentisch erscheint sie dann erst.
 
 ## Spielfelder
@@ -75,9 +83,9 @@ Neue Spielfelder entstehen in `Tools/BuildScene.cs` (`BuildMaps`). Ob ein Rand o
 | `Effects` | Knockout-Szene, Rempler-Effekte, kurzer Zeitstopp, Sounds, Fell, Zuschauer am Rand |
 | `Match` | Regeln, Punktestand, Rundenablauf, HUD, Startmenü mit Bühne und Pause (Aussehen in `Assets/Trunkd/UI`) |
 | `Arena` | Spielfelder mit Umriss, Bande, Untergründen, Hindernissen und Schlüsseln, Schrumpfen, Aufstellen der Autos |
-| `Online` | Spiel erstellen und beitreten, Abgleich zwischen beiden PCs (siehe `NETWORKING.md`) |
-| `Camera` | Kamera, die beide Autos im Bild hält |
-| `Common` | Farbpalette, Namen der Fahrer |
+| `Online` | Spiel erstellen und beitreten, Warteraum, Abgleich zwischen den PCs (siehe `NETWORKING.md`) |
+| `Camera` | Kamera, die alle Autos im Bild hält |
+| `Common` | Farbpalette, Namen der Fahrer, wer mitspielt |
 
 Auf schwachen PCs nimmt `Effects/SmoothRide.cs` von selbst erst das Fell, dann die Auflösung zurück. Dann steht „Sparstufe“ im Protokoll.
 

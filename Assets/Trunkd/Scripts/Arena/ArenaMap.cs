@@ -51,7 +51,7 @@ namespace Trunkd
         public FoamPuff[] foam = Array.Empty<FoamPuff>();
         public Drain drain;
         public SandField sand;
-        [Tooltip("Mögliche Startplätze. Die ersten beiden gelten zu Rundenbeginn für Spieler 1 und 2.")]
+        [Tooltip("Startplätze, der Reihe nach vergeben. Die ersten beiden liegen sich gegenüber, es müssen mindestens vier sein.")]
         public Transform[] spawnPoints;
         [Tooltip("Wird beim Schrumpfen in der Breite skaliert: Bande und Startplätze.")]
         public Transform[] scaled = Array.Empty<Transform>();

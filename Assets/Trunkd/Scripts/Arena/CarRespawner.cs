@@ -4,12 +4,12 @@ namespace Trunkd
 {
     /// <summary>
     /// Stellt Autos zu Rundenbeginn auf. Als Sicherheitsnetz holt es ein Auto zurück, das doch hinter die Bande gerät,
-    /// auf den Startplatz, der am weitesten vom Gegner entfernt ist.
+    /// auf den Startplatz, der am weitesten von allen Gegnern entfernt ist.
     /// </summary>
     public sealed class CarRespawner : MonoBehaviour
     {
         [SerializeField] MatchRules rules;
-        [SerializeField] CarController[] cars = new CarController[2];
+        [SerializeField] CarController[] cars;
         [SerializeField] Maps maps;
         [SerializeField] ArenaShrinker arena;
 
@@ -22,14 +22,19 @@ namespace Trunkd
             shields = System.Array.ConvertAll(cars, car => car.GetComponent<CarShield>());
         }
 
-        public void PlaceAtStart()
+        /// <summary>Stellt diese Spieler der Reihe nach auf, alle anderen Autos verschwinden.</summary>
+        public void PlaceAtStart(PlayerSet players)
         {
+            int place = 0;
             for (int i = 0; i < cars.Length; i++)
             {
                 waiting[i] = 0f;
-                Place(cars[i], maps.Current.spawnPoints[i]);
-                cars[i].GetComponent<CarPose>().DropIn(0.12f * i);
+                cars[i].gameObject.SetActive(players.Contains(i));
+                if (!players.Contains(i)) continue;
+                Place(cars[i], maps.Current.spawnPoints[place]);
+                cars[i].GetComponent<CarPose>().DropIn(0.12f * place);
                 shields[i].Clear();
+                place++;
             }
         }
 
@@ -37,7 +42,7 @@ namespace Trunkd
         {
             for (int i = 0; i < cars.Length; i++)
             {
-                if (!arena.IsOutside(cars[i].transform.position))
+                if (!cars[i].IsDriving || !arena.IsOutside(cars[i].transform.position))
                 {
                     waiting[i] = 0f;
                     continue;
@@ -46,17 +51,24 @@ namespace Trunkd
                 waiting[i] += Time.fixedDeltaTime;
                 if (waiting[i] < rules.respawnDelay) continue;
                 waiting[i] = 0f;
-                Place(cars[i], FarthestFrom(cars[1 - i].transform.position));
+                Place(cars[i], FarthestFromOthers(i));
                 shields[i].Protect(rules.protectionTime);
             }
         }
 
-        Transform FarthestFrom(Vector3 opponent)
+        Transform FarthestFromOthers(int player)
         {
-            Transform[] points = maps.Current.spawnPoints;
-            Transform best = points[0];
-            foreach (Transform point in points)
-                if ((point.position - opponent).sqrMagnitude > (best.position - opponent).sqrMagnitude) best = point;
+            Transform best = null;
+            float most = -1f;
+            foreach (Transform point in maps.Current.spawnPoints)
+            {
+                float nearest = float.PositiveInfinity;
+                for (int i = 0; i < cars.Length; i++)
+                    if (i != player && cars[i].IsDriving) nearest = Mathf.Min(nearest, (point.position - cars[i].transform.position).sqrMagnitude);
+                if (nearest <= most) continue;
+                most = nearest;
+                best = point;
+            }
             return best;
         }
 

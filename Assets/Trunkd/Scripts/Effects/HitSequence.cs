@@ -55,6 +55,9 @@ namespace Trunkd
             running = StartCoroutine(Run(driver, victim));
         }
 
+        /// <summary>Schleudert ein Auto in diese Richtung vom Feld.</summary>
+        public void Launch(CarController car, Vector3 push) => car.LaunchAway(push * launchSpeed.x + Vector3.up * launchSpeed.y);
+
         /// <summary>Springt ans Ende: Der Sieger steht auf dem Teppich, der andere ist unterwegs.</summary>
         public void Skip()
         {
@@ -95,7 +98,7 @@ namespace Trunkd
             Vector3 middle = (victim.transform.position + driver.transform.position) * 0.5f + Vector3.up * 0.9f;
 
             // 1. Knall in Zeitlupe
-            victim.LaunchAway(push * launchSpeed.x + Vector3.up * launchSpeed.y);
+            Launch(victim, push);
             driverLook.Kick(-push, 1.2f);
             victimLook.Kick(push, 2f);
             sounds.Play(Sfx.Crash);

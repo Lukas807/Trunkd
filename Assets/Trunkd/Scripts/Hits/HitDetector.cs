@@ -6,11 +6,12 @@ namespace Trunkd
     /// <summary>Gestreift und Satt sind nur Rempler. Allein der Volltreffer entscheidet die Runde.</summary>
     public enum HitGrade { Graze, Solid, Full }
 
-    /// <summary>Ein Zusammenstoß der beiden Autos.</summary>
+    /// <summary>Ein Zusammenstoß zweier Autos.</summary>
     public readonly struct Impact
     {
         /// <summary>Wer schneller auf den anderen zugefahren ist.</summary>
         public readonly int Attacker;
+        public readonly int Victim;
         public readonly HitGrade Grade;
         public readonly Vector3 Point;
         /// <summary>Waagerecht vom Angreifer zum anderen.</summary>
@@ -18,9 +19,10 @@ namespace Trunkd
         /// <summary>Tempo in m/s, mit dem sich beide aufeinander zubewegt haben.</summary>
         public readonly float Speed;
 
-        public Impact(int attacker, HitGrade grade, Vector3 point, Vector3 direction, float speed)
+        public Impact(int attacker, int victim, HitGrade grade, Vector3 point, Vector3 direction, float speed)
         {
             Attacker = attacker;
+            Victim = victim;
             Grade = grade;
             Point = point;
             Direction = direction;
@@ -41,18 +43,19 @@ namespace Trunkd
         const float GrazeAgainAfter = 0.5f;
 
         [SerializeField] MatchRules rules;
-        [SerializeField] CarController[] cars = new CarController[2];
+        [SerializeField] CarController[] cars;
 
         TargetZone[] zones;
         CarShield[] shields;
-        float lastContact;
-        float lastReport;
+        // Je Paar ein Eintrag, der kleinere Spieler zuerst.
+        readonly float[,] lastContact = new float[PlayerSet.Max, PlayerSet.Max];
+        readonly float[,] lastReport = new float[PlayerSet.Max, PlayerSet.Max];
 
         /// <summary>Jeder neue Zusammenstoß, einmal.</summary>
         public event Action<Impact> Impacted;
 
-        /// <summary>Volltreffer. Nennt den Spieler (0 oder 1), der ihn gelandet hat.</summary>
-        public event Action<int> Hit;
+        /// <summary>Volltreffer: wer ihn gelandet hat und wer getroffen wurde.</summary>
+        public event Action<int, int> Hit;
 
         void Awake()
         {
@@ -62,7 +65,8 @@ namespace Trunkd
 
         void OnEnable()
         {
-            lastContact = lastReport = float.NegativeInfinity;
+            for (int one = 0; one < PlayerSet.Max; one++)
+                for (int two = 0; two < PlayerSet.Max; two++) lastContact[one, two] = lastReport[one, two] = float.NegativeInfinity;
             foreach (CarController car in cars) car.TouchingCar += OnTouchingCar;
         }
 
@@ -71,45 +75,51 @@ namespace Trunkd
             foreach (CarController car in cars) car.TouchingCar -= OnTouchingCar;
         }
 
-        void OnTouchingCar(CarController _, Collision collision)
+        void OnTouchingCar(CarController car, Collision collision)
         {
+            int one = Array.IndexOf(cars, car), two = Array.FindIndex(cars, other => other.Body == collision.rigidbody);
+            if (one < 0 || two < 0) return;
+            if (one > two) (one, two) = (two, one);
+
             // Beide Autos melden dieselbe Berührung, darum zählt nur die erste Meldung je Schritt.
-            float sinceLast = Time.fixedTime - lastContact;
-            lastContact = Time.fixedTime;
+            float sinceLast = Time.fixedTime - lastContact[one, two];
+            lastContact[one, two] = Time.fixedTime;
             if (sinceLast <= NewContactAfter || collision.contactCount == 0) return;
 
-            bool fullOne = IsFullHit(0, collision);
-            bool fullTwo = IsFullHit(1, collision);
-            Report(collision.GetContact(0).point, fullOne, fullTwo);
-            if (fullOne) Hit?.Invoke(0);
-            if (fullTwo) Hit?.Invoke(1);
+            bool fullOne = IsFullHit(one, two, collision);
+            bool fullTwo = IsFullHit(two, one, collision);
+            Report(one, two, collision.GetContact(0).point, fullOne, fullTwo);
+            if (fullOne) Hit?.Invoke(one, two);
+            if (fullTwo) Hit?.Invoke(two, one);
         }
 
-        void Report(Vector3 point, bool fullOne, bool fullTwo)
+        void Report(int one, int two, Vector3 point, bool fullOne, bool fullTwo)
         {
-            Vector3 fromOneToTwo = Flat(cars[1].transform.position - cars[0].transform.position).normalized;
-            float speedOne = Vector3.Dot(cars[0].VelocityBeforeStep, fromOneToTwo);
-            float speedTwo = Vector3.Dot(cars[1].VelocityBeforeStep, -fromOneToTwo);
+            Vector3 fromOneToTwo = Flat(cars[two].transform.position - cars[one].transform.position).normalized;
+            float speedOne = Vector3.Dot(cars[one].VelocityBeforeStep, fromOneToTwo);
+            float speedTwo = Vector3.Dot(cars[two].VelocityBeforeStep, -fromOneToTwo);
             float closing = speedOne + speedTwo;
-            float rubbing = Flat(cars[0].VelocityBeforeStep - cars[1].VelocityBeforeStep).magnitude;
+            float rubbing = Flat(cars[one].VelocityBeforeStep - cars[two].VelocityBeforeStep).magnitude;
             if (rubbing < FaintestTouch) return;
 
-            int attacker = fullOne != fullTwo ? (fullOne ? 0 : 1) : speedOne >= speedTwo ? 0 : 1;
+            bool oneAttacks = fullOne != fullTwo ? fullOne : speedOne >= speedTwo;
             HitGrade grade = fullOne || fullTwo ? HitGrade.Full : closing >= rules.solidHitSpeed ? HitGrade.Solid : HitGrade.Graze;
-            if (grade == HitGrade.Graze && Time.fixedTime - lastReport < GrazeAgainAfter) return;
-            lastReport = Time.fixedTime;
-            Impacted?.Invoke(new Impact(attacker, grade, point, attacker == 0 ? fromOneToTwo : -fromOneToTwo, closing));
+            if (grade == HitGrade.Graze && Time.fixedTime - lastReport[one, two] < GrazeAgainAfter) return;
+            lastReport[one, two] = Time.fixedTime;
+            Impacted?.Invoke(oneAttacks
+                ? new Impact(one, two, grade, point, fromOneToTwo, closing)
+                : new Impact(two, one, grade, point, -fromOneToTwo, closing));
         }
 
-        bool IsFullHit(int attacker, Collision collision)
+        bool IsFullHit(int attacker, int victim, Collision collision)
         {
-            if (shields[1 - attacker].IsProtected) return false;
+            if (shields[victim].IsProtected) return false;
             CarController car = cars[attacker];
             Vector3 velocity = Flat(car.VelocityBeforeStep);
             bool reversing = Vector3.Dot(velocity, car.transform.forward) < 0f;
             if (reversing && !rules.reverseHitsCount) return false;
 
-            if (!zones[1 - attacker].IsAimedAtSide(car.Body.position, velocity, out Vector3 inward)
+            if (!zones[victim].IsAimedAtSide(car.Body.position, velocity, out Vector3 inward)
                 || Vector3.Angle(velocity, inward) > rules.maxHitAngle
                 || Vector3.Dot(velocity, inward) < rules.minHitSpeed)
                 return false;

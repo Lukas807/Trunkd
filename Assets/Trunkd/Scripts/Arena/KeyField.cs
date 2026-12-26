@@ -51,7 +51,7 @@ namespace Trunkd
         void TryTake(WindupKey key)
         {
             int player = Nearest(key, out float distance);
-            if (distance > reach) return;
+            if (distance > reach || !cars[player].IsDriving) return;
             Take(key, player);
             cars[player].FillNitro();
         }
@@ -81,6 +81,7 @@ namespace Trunkd
             distance = float.PositiveInfinity;
             for (int i = 0; i < cars.Length; i++)
             {
+                if (!cars[i].IsDriving) continue;
                 Vector3 offset = cars[i].transform.position - key.transform.position;
                 float away = Mathf.Abs(offset.y) > Height ? float.PositiveInfinity : new Vector2(offset.x, offset.z).magnitude;
                 if (away >= distance) continue;

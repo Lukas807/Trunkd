@@ -207,7 +207,7 @@ namespace Trunkd.Tests
             one.SetInput(1f, 0f);
             bool landed = false;
             float highest = 0f;
-            one.GetComponent<CarVisual>().Landed += _ => landed = true;
+            one.GetComponent<CarVisual>().Landed += (_, _) => landed = true;
             for (int i = 0; i < 200; i++)
             {
                 yield return new WaitForFixedUpdate();
@@ -246,7 +246,7 @@ namespace Trunkd.Tests
             {
                 Assert.AreEqual(round, maps.Index);
                 yield return WaitFor(RoundPhase.Playing);
-                match.ReportHit(round % 2);
+                match.ReportHit(round % 2, 1 - round % 2);
                 yield return WaitFor(RoundPhase.RoundOver);
                 yield return WaitFor(RoundPhase.Countdown);
             }
@@ -324,7 +324,8 @@ namespace Trunkd.Tests
                 InputSystem.QueueStateEvent(keyboard, new KeyboardState());
                 yield return null;
             }
-            yield return Tap(Key.Enter);
+            yield return Tap(Key.Enter); // Spielerzahl
+            yield return Tap(Key.Enter); // Spielfeld
             yield return Tap(Key.DownArrow);
             yield return Tap(Key.DownArrow);
             Assert.AreEqual(Bath, match.Maps.Index, "Die Vorschau zeigt das ausgewählte Spielfeld.");

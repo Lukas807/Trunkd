@@ -4,15 +4,15 @@ using UnityEngine.InputSystem;
 namespace Trunkd
 {
     /// <summary>
-    /// Liest Tastatur und Gamepads für beide Spieler und reicht Gas und Lenkung an die Autos weiter.
-    /// Tastatur funktioniert immer, auch wenn ein Spieler zusätzlich ein Gamepad hat.
+    /// Liest Tastatur und Gamepads für alle Spieler an diesem PC und reicht Gas und Lenkung an die Autos weiter.
+    /// Spieler 1 und 2 können immer die Tastatur nehmen, auch mit Gamepad. Spieler 3 und 4 brauchen eins.
     /// </summary>
     public sealed class PlayerInputHub : MonoBehaviour
     {
-        [Tooltip("Reihenfolge: Spieler 1 (WASD), Spieler 2 (Pfeiltasten).")]
-        [SerializeField] CarController[] cars = new CarController[2];
+        [Tooltip("Reihenfolge: Spieler 1 (WASD), Spieler 2 (Pfeiltasten), Spieler 3 und 4 (Gamepad).")]
+        [SerializeField] CarController[] cars;
 
-        readonly GamepadSeats seats = new GamepadSeats();
+        GamepadSeats seats = new GamepadSeats(2);
         PlayerActions[] players;
         InputAction confirm;
         InputAction submit;
@@ -21,9 +21,11 @@ namespace Trunkd
         InputAction menuUp;
         InputAction menuDown;
         InputAction[] buttons;
-        readonly Buzz[] buzzes = new Buzz[2];
+        readonly Buzz[] buzzes = new Buzz[PlayerSet.Max];
 
-        /// <summary>Aus = beide Autos bekommen weder Gas noch Lenkung, z. B. im Countdown.</summary>
+        public int GamepadCount => Gamepad.all.Count;
+
+        /// <summary>Aus = alle Autos bekommen weder Gas noch Lenkung, z. B. im Countdown.</summary>
         public bool DrivingEnabled { get; set; } = true;
 
         /// <summary>Online: Beide Tastenhälften und alle Gamepads steuern dasselbe Auto, die Eingaben verteilt OnlineMatch.</summary>
@@ -65,7 +67,9 @@ namespace Trunkd
             players = new[]
             {
                 new PlayerActions("Player1", "w", "s", "a", "d", "space"),
-                new PlayerActions("Player2", "upArrow", "downArrow", "leftArrow", "rightArrow", "rightCtrl", "numpad0", "period")
+                new PlayerActions("Player2", "upArrow", "downArrow", "leftArrow", "rightArrow", "rightCtrl", "numpad0", "period"),
+                new PlayerActions("Player3"),
+                new PlayerActions("Player4")
             };
             confirm = Button("Confirm", "<Keyboard>/enter", "<Keyboard>/numpadEnter", "<Keyboard>/space",
                 "<Gamepad>/start", "<Gamepad>/buttonSouth");
@@ -75,6 +79,15 @@ namespace Trunkd
             menuUp = Button("MenuUp", "<Keyboard>/w", "<Keyboard>/upArrow", "<Gamepad>/dpad/up", "<Gamepad>/leftStick/up");
             menuDown = Button("MenuDown", "<Keyboard>/s", "<Keyboard>/downArrow", "<Gamepad>/dpad/down", "<Gamepad>/leftStick/down");
             buttons = new[] { confirm, submit, skip, pause, menuUp, menuDown };
+        }
+
+        /// <summary>Verteilt die Gamepads neu, wenn sich die Zahl der Spieler ändert.</summary>
+        public void SetPlayers(int count)
+        {
+            if (count == seats.Players) return;
+            seats = new GamepadSeats(count);
+            foreach (Gamepad pad in Gamepad.all) seats.Connect(pad.deviceId);
+            AssignDevices();
         }
 
         static InputAction Button(string name, params string[] paths)
@@ -173,7 +186,7 @@ namespace Trunkd
             };
             if (!changed) return;
 
-            // Ein wartendes drittes Gamepad rückt nach, sobald ein Platz frei wird.
+            // Ein überzähliges Gamepad rückt nach, sobald ein Platz frei wird.
             foreach (Gamepad pad in Gamepad.all)
                 if (pad.added && pad.enabled && pad != device) seats.Connect(pad.deviceId);
             AssignDevices();
@@ -202,22 +215,27 @@ namespace Trunkd
             public readonly InputAction Steer;
             public readonly InputAction Boost;
 
-            public PlayerActions(string name, string forward, string back, string left, string right, params string[] boostKeys)
+            public PlayerActions(string name, string forward, string back, string left, string right, params string[] boostKeys) : this(name)
+            {
+                AddAxis(Throttle, $"<Keyboard>/{back}", $"<Keyboard>/{forward}");
+                AddAxis(Steer, $"<Keyboard>/{left}", $"<Keyboard>/{right}");
+                foreach (string key in boostKeys) Boost.AddBinding($"<Keyboard>/{key}");
+            }
+
+            /// <summary>Nur Gamepad.</summary>
+            public PlayerActions(string name)
             {
                 Map = new InputActionMap(name);
 
                 Throttle = Map.AddAction("Throttle", InputActionType.Value, expectedControlLayout: "Axis");
-                AddAxis(Throttle, $"<Keyboard>/{back}", $"<Keyboard>/{forward}");
                 AddAxis(Throttle, "<Gamepad>/leftTrigger", "<Gamepad>/rightTrigger");
                 AddAxis(Throttle, "<Gamepad>/buttonEast", "<Gamepad>/buttonSouth");
 
                 Steer = Map.AddAction("Steer", InputActionType.Value, expectedControlLayout: "Axis");
-                AddAxis(Steer, $"<Keyboard>/{left}", $"<Keyboard>/{right}");
                 AddAxis(Steer, "<Gamepad>/dpad/left", "<Gamepad>/dpad/right");
                 Steer.AddBinding("<Gamepad>/leftStick/x", processors: "axisDeadzone(min=0.15,max=0.95)");
 
                 Boost = Map.AddAction("Boost", InputActionType.Button);
-                foreach (string key in boostKeys) Boost.AddBinding($"<Keyboard>/{key}");
                 Boost.AddBinding("<Gamepad>/rightShoulder");
                 Boost.AddBinding("<Gamepad>/buttonWest");
             }

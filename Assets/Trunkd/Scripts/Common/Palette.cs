@@ -12,6 +12,10 @@ namespace Trunkd
         // Autos und Fahrer
         public static readonly Color PlayerOne = Hex(0xDF2A20);
         public static readonly Color PlayerTwo = Hex(0x2A6FDC);
+        public static readonly Color PlayerThree = Hex(0x23823A);
+        public static readonly Color PlayerFour = Hex(0xF0922E);
+        public static readonly Color Dough = Hex(0xE29A48);
+        public static readonly Color Icing = Hex(0x40200F);
         public static readonly Color Dark = Hex(0x1E1512);
         public static readonly Color Cream = Hex(0xF6E6C8);
         public static readonly Color Light = Hex(0xFFFBEA);
@@ -25,6 +29,7 @@ namespace Trunkd
         public static readonly Color LidBrown = Hex(0x7A3F1E);
         public static readonly Color LidBlue = Hex(0x2143AC);
         public static readonly Color LidGreen = Hex(0x48A81A);
+        public static readonly Color LidYellow = Hex(0xE0A014);
         public static readonly Color Pupil = Hex(0x120B08);
         public static readonly Color IrisOrange = Hex(0xE0701C);
         public static readonly Color IrisBlue = Hex(0x3F96E6);

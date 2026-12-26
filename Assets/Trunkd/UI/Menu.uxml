@@ -3,7 +3,7 @@
     <ui:VisualElement name="menu" class="menu hidden">
         <ui:VisualElement name="title" class="title" picking-mode="Ignore">
             <ui:Label text="TRUNK'D" class="title__name" />
-            <ui:Label text="Mit Vollgas in die Seite des Gegners!" class="goal" />
+            <ui:Label name="slogan" text="Mit Vollgas in die Seite des Gegners!" class="goal" />
         </ui:VisualElement>
         <ui:Label name="heading" text="PAUSE" class="menu__heading" picking-mode="Ignore" />
         <ui:VisualElement name="sign" class="sign hidden" picking-mode="Ignore">
@@ -23,25 +23,8 @@
             <ui:Label class="menu__row" />
         </ui:VisualElement>
         <ui:VisualElement name="help" class="help" picking-mode="Ignore">
-            <ui:VisualElement class="controls">
-                <ui:VisualElement class="card">
-                    <ui:VisualElement class="portrait portrait--big portrait--one" />
-                    <ui:VisualElement>
-                        <ui:Label text="Boller" class="card__name" />
-                        <ui:Label text="W A S D" class="card__keys" />
-                        <ui:Label text="Nitro: Leertaste" class="card__boost" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
-                <ui:VisualElement class="card">
-                    <ui:VisualElement class="portrait portrait--big portrait--two" />
-                    <ui:VisualElement>
-                        <ui:Label text="Frieda" class="card__name" />
-                        <ui:Label text="Pfeiltasten" class="card__keys" />
-                        <ui:Label text="Nitro: Strg rechts" class="card__boost" />
-                    </ui:VisualElement>
-                </ui:VisualElement>
-            </ui:VisualElement>
-            <ui:Label text="Gamepad: Trigger oder A / B = Gas und zurück, linker Stick = lenken, X oder RB = Nitro   |   Esc oder Start = Pause" class="hint" />
+            <ui:VisualElement name="cards" class="controls" />
+            <ui:Label name="hint" text="Gamepad: Trigger oder A / B = Gas und zurück, linker Stick = lenken, X oder RB = Nitro   |   Esc oder Start = Pause" class="hint" />
         </ui:VisualElement>
     </ui:VisualElement>
 </ui:UXML>

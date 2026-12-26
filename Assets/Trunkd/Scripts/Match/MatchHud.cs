@@ -8,21 +8,21 @@ namespace Trunkd
     public sealed class MatchHud : MonoBehaviour
     {
         const float GoMessageTime = 0.7f;
-        static readonly string[] PlayerClasses = { "player-one", "player-two" };
-
         const long CalloutMilliseconds = 650;
+        const long KnockoutMilliseconds = 1300;
 
         [SerializeField] RoundManager match;
         [SerializeField] HitDetector hits;
         [SerializeField] Camera view;
         [SerializeField] KeyField keys;
         [SerializeField] CarController[] cars;
+        [SerializeField] PlayerInputHub input;
 
         PanelRenderer panel;
         VisualElement[] pips;
         VisualElement intro;
-        VisualElement[] cards;
-        Label[] chipNames;
+        PlayerCards cards;
+        VisualElement[] slots;
         Label[] chipNotes;
         VisualElement[] tanks;
         VisualElement sign;
@@ -47,6 +47,7 @@ namespace Trunkd
             panel.RegisterUIReloadCallback(OnReload);
             hits.Impacted += OnImpact;
             keys.Taken += OnKeyTaken;
+            match.KnockedOut += OnKnockedOut;
         }
 
         void OnDisable()
@@ -54,17 +55,15 @@ namespace Trunkd
             panel.UnregisterUIReloadCallback(OnReload);
             hits.Impacted -= OnImpact;
             keys.Taken -= OnKeyTaken;
+            match.KnockedOut -= OnKnockedOut;
         }
 
         void OnReload(PanelRenderer _, VisualElement root, int version)
         {
             Root = root.Q("hud");
-            pips = new[] { root.Q("pips-one"), root.Q("pips-two") };
+            BuildSlots(root.Q("left"), root.Q("right"));
             intro = root.Q("intro");
-            cards = new[] { root.Q("card-one"), root.Q("card-two") };
-            chipNames = new[] { root.Q<Label>("name-one"), root.Q<Label>("name-two") };
-            chipNotes = new[] { root.Q<Label>("note-one"), root.Q<Label>("note-two") };
-            tanks = new[] { root.Q("nitro-one"), root.Q("nitro-two") };
+            cards = new PlayerCards(root.Q("cards"));
             sign = root.Q("sign");
             signTitle = root.Q<Label>("sign-title");
             signTagline = root.Q<Label>("sign-tagline");
@@ -80,12 +79,59 @@ namespace Trunkd
             shownBanner = null;
         }
 
+        /// <summary>Je Spieler oben eine Karte mit Punkten und Nitrotank. Spieler 1 und 3 links, 2 und 4 rechts.</summary>
+        void BuildSlots(VisualElement left, VisualElement right)
+        {
+            left.Clear();
+            right.Clear();
+            slots = new VisualElement[PlayerSet.Max];
+            pips = new VisualElement[PlayerSet.Max];
+            tanks = new VisualElement[PlayerSet.Max];
+            chipNotes = new Label[PlayerSet.Max];
+            for (int player = 0; player < slots.Length; player++)
+            {
+                bool isRight = player % 2 == 1;
+                VisualElement slot = Box("player", isRight ? "player--right" : null), chip = Box("chip"), text = Box(), tank = Box("nitro");
+                var name = new Label(Drivers.NameOf(player));
+                name.AddToClassList("chip__name");
+                chipNotes[player] = new Label();
+                chipNotes[player].AddToClassList("chip__note");
+                text.Add(name);
+                text.Add(chipNotes[player]);
+                chip.Add(PlayerCards.NewPortrait(player));
+                chip.Add(text);
+                chip.Add(pips[player] = Box("pips"));
+                var label = new Label("NITRO");
+                label.AddToClassList("nitro__label");
+                tank.Add(Box("nitro__fill"));
+                tank.Add(label);
+                slot.Add(chip);
+                slot.Add(tank);
+                // Rechts gehört Spieler 2 ganz nach außen.
+                if (isRight) right.Insert(0, slot);
+                else left.Add(slot);
+                slots[player] = slot;
+                tanks[player] = tank;
+            }
+        }
+
+        static VisualElement Box(params string[] looks)
+        {
+            var box = new VisualElement { pickingMode = PickingMode.Ignore };
+            foreach (string look in looks)
+                if (look != null) box.AddToClassList(look);
+            return box;
+        }
+
         void Update()
         {
             if (Root == null || match.Score == null) return;
             Root.EnableInClassList("hidden", match.Phase == RoundPhase.Menu);
+            Root.EnableInClassList("hud--crowd", match.Players.Count > 2);
             for (int player = 0; player < pips.Length; player++)
             {
+                slots[player].EnableInClassList("hidden", !match.Players.Contains(player));
+                slots[player].EnableInClassList("player--out", match.Phase == RoundPhase.Playing && !match.Alive.Contains(player));
                 ShowPips(player);
                 ShowNitro(player);
             }
@@ -133,17 +179,14 @@ namespace Trunkd
 
         void ShowNames()
         {
-            int me = match.Role switch { MatchRole.Host => 0, MatchRole.Guest => 1, _ => -1 };
-            for (int player = 0; player < chipNames.Length; player++)
-            {
-                chipNames[player].text = Drivers.NameOf(player);
+            int me = match.OnlineSeat;
+            for (int player = 0; player < chipNotes.Length; player++)
                 chipNotes[player].text = player == me ? "das bist du" : match.IsOnline ? "online" : $"Spieler {player + 1}";
-                cards[player].Q<Label>(className: "card__name").text = player == me ? Drivers.NameOf(player) + " (du)" : Drivers.NameOf(player);
-                cards[player].Q<Label>(className: "card__keys").text =
-                    player == me ? "W A S D" : match.IsOnline ? "online" : player == 0 ? "W A S D" : "Pfeiltasten";
-                cards[player].Q<Label>(className: "card__boost").text =
-                    match.IsOnline ? player == me ? "Nitro: Leertaste" : "" : player == 0 ? "Nitro: Leertaste" : "Nitro: Strg rechts";
-            }
+            if (!match.IsIntro) return;
+            cards.Show(match.Players, player =>
+                !match.IsOnline ? PlayerCards.Local(player, input.GamepadCount)
+                : player == me ? (Drivers.NameOf(player) + " (du)", "W A S D", "Nitro: Leertaste")
+                : (Drivers.NameOf(player), "online", ""));
         }
 
         void ShowTimer()
@@ -157,7 +200,7 @@ namespace Trunkd
         {
             intro.EnableInClassList("hidden", !match.IsIntro);
             goal.text = match.Rules.winnerRule == WinnerRule.DriverWins
-                ? "Mit Vollgas in die Seite des Gegners!"
+                ? match.Players.Count > 2 ? "Rammt euch in die Seite, der Letzte gewinnt!" : "Mit Vollgas in die Seite des Gegners!"
                 : "Lass dich mit Vollgas in die Seite rammen!";
         }
 
@@ -172,7 +215,7 @@ namespace Trunkd
                     Show(match.CountdownNumber.ToString(), match.IsMatchPoint ? $"Runde {match.RoundNumber}: Matchball!" : $"Runde {match.RoundNumber}", -1);
                     break;
                 case RoundPhase.Playing:
-                    Show(match.RoundTime < GoMessageTime ? "LOS!" : "", "", -1);
+                    Show(match.RoundTime < GoMessageTime ? "LOS!" : "", SpectatorNote, -1);
                     break;
                 case RoundPhase.HitMoment:
                     Show("VOLLTREFFER!", "", -1);
@@ -182,14 +225,28 @@ namespace Trunkd
                     break;
                 case RoundPhase.RoundOver:
                     Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} PUNKTET!",
-                        (match.WonByFall ? $"{Drivers.NameOf(1 - match.RoundWinner)} ist vom Tisch gefallen   " : "")
-                        + $"{match.Score.RoundsOf(0)} : {match.Score.RoundsOf(1)}", match.RoundWinner);
+                        (match.WonByFall ? $"{Drivers.NameOf(match.LastVictim)} ist vom Tisch gefallen   " : "") + ScoreLine, match.RoundWinner);
                     break;
                 case RoundPhase.MatchOver:
                     Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} GEWINNT!", "Revanche?  Enter  oder  Start / Y", match.RoundWinner);
                     break;
             }
         }
+
+        /// <summary>Zu zweit steht der Stand groß da, sonst reichen die Karten oben.</summary>
+        string ScoreLine
+        {
+            get
+            {
+                if (match.Players.Count != 2) return "";
+                int one = match.Players.First, two = match.Players.Without(one).First;
+                return $"{match.Score.RoundsOf(one)} : {match.Score.RoundsOf(two)}";
+            }
+        }
+
+        /// <summary>Online: Warum man selbst gerade nur zuschaut.</summary>
+        string SpectatorNote => !match.IsOnline || match.Alive.Contains(match.OnlineSeat) ? ""
+            : match.Players.Contains(match.OnlineSeat) ? "Du bist raus, gleich geht es weiter" : "Ab der nächsten Runde fährst du mit";
 
         /// <summary>Kurzes weißes Aufblitzen beim Volltreffer.</summary>
         void Flash()
@@ -208,6 +265,16 @@ namespace Trunkd
 
         void OnKeyTaken(WindupKey key, int _) => CallOut("AUFGEZOGEN!", "callout--key", key.transform.position);
 
+        void OnKnockedOut(int player, bool fell)
+        {
+            string name = Drivers.NameOf(player).ToUpperInvariant();
+            // Wer fällt, ist längst aus dem Bild. Die Meldung bleibt am Rand des Felds stehen.
+            Vector3 place = cars[player].transform.position;
+            place.y = Mathf.Max(place.y, 0f);
+            CallOut(fell ? $"{name} IST GEFALLEN!" : $"{name} IST RAUS!", "callout--solid", place);
+            calloutEnd.ExecuteLater(KnockoutMilliseconds);
+        }
+
         void CallOut(string message, string look, Vector3 point)
         {
             if (Root == null) return;
@@ -215,7 +282,7 @@ namespace Trunkd
             callout.EnableInClassList("callout--solid", look == "callout--solid");
             callout.EnableInClassList("callout--key", look == "callout--key");
             Vector3 place = view.WorldToViewportPoint(point);
-            callout.style.left = Length.Percent(Mathf.Clamp(place.x, 0.1f, 0.9f) * 100f);
+            callout.style.left = Length.Percent(Mathf.Clamp(place.x, 0.2f, 0.8f) * 100f);
             callout.style.top = Length.Percent(Mathf.Clamp(1.2f - place.y, 0.2f, 0.9f) * 100f);
             callout.AddToClassList("callout--pop");
             callout.RemoveFromClassList("callout--gone");
@@ -233,7 +300,7 @@ namespace Trunkd
             shownBanner = message;
             if (match.Phase == RoundPhase.HitMoment) Flash();
             banner.text = message;
-            for (int i = 0; i < PlayerClasses.Length; i++) banner.EnableInClassList(PlayerClasses[i], i == player);
+            for (int i = 0; i < PlayerSet.Max; i++) banner.EnableInClassList("player-" + Drivers.StyleOf(i), i == player);
 
             // Neue Meldung ploppt auf: erst groß ohne Übergang, im nächsten Moment auf Normalgröße.
             banner.AddToClassList("banner--pop");

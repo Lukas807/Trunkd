@@ -66,14 +66,14 @@ namespace Trunkd.Tests
             yield return Load();
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
             Assert.IsTrue(MenuVisible);
-            Assert.AreEqual("ZU ZWEIT AN EINEM PC", Row(0));
+            Assert.AreEqual("AN EINEM PC SPIELEN", Row(0));
             var hud = Object.FindAnyObjectByType<MatchHud>();
             Assert.IsTrue(hud.Root.ClassListContains("hidden"), "Punktestand gehört nicht ins Startmenü.");
             yield return new WaitForSeconds(0.5f);
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
 
-            // Erst kommt die Auswahl des Spielfelds, dann geht es los.
-            for (int i = 0; i < 2; i++)
+            // Erst kommen Spielerzahl und Spielfeld, dann geht es los.
+            for (int i = 0; i < 3; i++)
             {
                 Assert.AreEqual(RoundPhase.Menu, match.Phase);
                 if (withGamepad) yield return Tap(GamepadButton.South);
@@ -82,6 +82,42 @@ namespace Trunkd.Tests
             Assert.AreEqual(RoundPhase.Countdown, match.Phase);
             Assert.IsFalse(MenuVisible);
             Assert.IsFalse(hud.Root.ClassListContains("hidden"));
+        }
+
+        [UnityTest]
+        public IEnumerator PlayersPage_ShowsWhoNeedsAGamepad_AndStartsWithThatManyCars()
+        {
+            yield return Load();
+            var hub = Object.FindAnyObjectByType<PlayerInputHub>();
+            string Status() => menu.Root.Q<Label>("status").text;
+            int Cards() => menu.Root.Query(className: "card").ToList().FindAll(card => !card.ClassListContains("hidden")).Count;
+            yield return Tap(Key.Enter);
+            Assert.AreEqual("ZU ZWEIT", Row(0));
+            Assert.AreEqual(2, Cards());
+            yield return Tap(Key.DownArrow);
+            Assert.AreEqual(3, Cards());
+            StringAssert.Contains("bereit", Status(), "Ein Gamepad reicht zu dritt.");
+            yield return Tap(Key.DownArrow);
+            Assert.AreEqual(4, Cards());
+            StringAssert.Contains("zwei Gamepads", Status());
+            yield return Tap(Key.Enter);
+            yield return Tap(Key.Enter);
+            Assert.AreEqual(RoundPhase.Countdown, match.Phase);
+            Assert.AreEqual(4, match.Players.Count);
+
+            // Das einzige Gamepad gehört dem Frosch, Boller und Frieda bleiben an der Tastatur.
+            InputSystem.QueueStateEvent(pad, new GamepadState { rightTrigger = 1f });
+            InputSystem.QueueStateEvent(keyboard, new KeyboardState(Key.W));
+            yield return null;
+            Time.timeScale = 10f;
+            while (match.Phase != RoundPhase.Playing) yield return null;
+            Time.timeScale = 1f;
+            CarController[] cars = Object.FindAnyObjectByType<OnlineSession>().Cars;
+            yield return new WaitForSeconds(0.4f);
+            Assert.Greater(cars[0].ForwardSpeed, 3f);
+            Assert.Less(Mathf.Abs(cars[1].ForwardSpeed), 1f);
+            Assert.Greater(cars[2].ForwardSpeed, 3f);
+            Assert.Less(Mathf.Abs(cars[3].ForwardSpeed), 1f);
         }
 
         [UnityTest]
@@ -103,8 +139,8 @@ namespace Trunkd.Tests
         public IEnumerator Pause_StopsTime_AndLeadsBackToTheGameOrTheMenu([Values(false, true)] bool withGamepad)
         {
             yield return Load();
-            yield return Tap(Key.Enter);
-            yield return Tap(Key.Enter);
+            for (int i = 0; i < 3; i++) yield return Tap(Key.Enter);
+            Assert.AreEqual(RoundPhase.Countdown, match.Phase);
             IEnumerator PauseKey() => withGamepad ? Tap(GamepadButton.Start) : Tap(Key.Escape);
 
             yield return PauseKey();
@@ -121,7 +157,7 @@ namespace Trunkd.Tests
             Assert.AreEqual(RoundPhase.Menu, match.Phase);
             Assert.IsTrue(MenuVisible);
             Assert.AreEqual(1f, Time.timeScale);
-            Assert.AreEqual("ZU ZWEIT AN EINEM PC", Row(0));
+            Assert.AreEqual("AN EINEM PC SPIELEN", Row(0));
         }
 
         [UnityTest]
@@ -132,7 +168,7 @@ namespace Trunkd.Tests
             Time.timeScale = 10f;
             while (match.Phase != RoundPhase.Playing) yield return null;
             Time.timeScale = 1f;
-            match.ReportHit(0);
+            match.ReportHit(0, 1);
             while (match.Phase == RoundPhase.Playing) yield return null;
             yield return new WaitForSecondsRealtime(0.4f);
             yield return Tap(GamepadButton.Start);
@@ -149,7 +185,7 @@ namespace Trunkd.Tests
             for (int round = 0; round < match.Rules.roundsToWin; round++)
             {
                 while (match.Phase != RoundPhase.Playing) yield return null;
-                match.ReportHit(0);
+                match.ReportHit(0, 1);
                 while (match.Phase is RoundPhase.Playing or RoundPhase.HitMoment) yield return null;
             }
             Assert.AreEqual(RoundPhase.MatchOver, match.Phase);
@@ -191,7 +227,7 @@ namespace Trunkd.Tests
         public IEnumerator OnlinePause_KeepsTheGameRunning_AndReleasesTheCar()
         {
             yield return Load();
-            match.StartOnlineMatch(MatchRole.Host);
+            match.StartOnlineMatch(MatchRole.Host, 0, PlayerSet.FirstOnes(2));
             var hub = Object.FindAnyObjectByType<PlayerInputHub>();
             Time.timeScale = 10f;
             while (match.Phase != RoundPhase.Playing) yield return null;

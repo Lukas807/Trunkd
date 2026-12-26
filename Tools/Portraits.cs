@@ -1,4 +1,4 @@
-// Fotografiert Boller und Frieda von der Menübühne für die Anzeigen und das Programmsymbol.
+// Fotografiert die vier Fahrer von der Menübühne für die Anzeigen und das Programmsymbol.
 // Nur im laufenden Spiel (Hauptmenü), denn das Fell wächst erst beim Start:
 //   unity command editor.playmode start --project-path <Projekt>
 //   unity command script run --project-path <Projekt> --file Tools/Portraits.cs --entry Portraits.All
@@ -29,6 +29,8 @@ public static class Portraits
 
         Take("Show Boller", "Bull", "Boller", 256, 14f, 4f, new Vector3(0f, 2.16f, 0f), 1.9f);
         Take("Show Frieda", "Penguin", "Frieda", 256, -14f, 4f, new Vector3(0f, 2.2f, 0f), 1.7f);
+        Take("Show Frosch", "Frog", "Frosch", 256, -14f, 4f, new Vector3(0f, 2.16f, 0f), 1.8f);
+        Take("Show Ente", "Duck", "Ente", 256, 14f, 4f, new Vector3(0f, 2.24f, 0f), 1.75f);
         Take("Show Boller", "", "Icon", 512, 24f, 14f, new Vector3(0f, 1.42f, 0f), 3.75f);
     }
 

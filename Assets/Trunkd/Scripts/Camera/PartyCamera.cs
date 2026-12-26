@@ -4,13 +4,13 @@ using UnityEngine.Rendering;
 namespace Trunkd
 {
     /// <summary>
-    /// Schräge Kamera von oben mit festem Blickwinkel. Sie fährt so weit zurück, dass immer beide Autos im Bild sind.
+    /// Schräge Kamera von oben mit festem Blickwinkel. Sie fährt so weit zurück, dass immer alle Autos im Bild sind, die noch mitfahren.
     /// Dazu Nahaufnahme und Wackeln für den Treffer-Moment.
     /// </summary>
     [RequireComponent(typeof(Camera))]
     public sealed class PartyCamera : MonoBehaviour
     {
-        [SerializeField] Transform[] targets;
+        [SerializeField] CarController[] cars;
         [SerializeField] Vector3 arenaCenter;
         [Tooltip("Weiter weg von der Mitte verfolgt die Kamera niemanden, z. B. beim Wegfliegen.")]
         [SerializeField] float arenaRadius = 17f;
@@ -38,6 +38,8 @@ namespace Trunkd
         [SerializeField] Volume rushLook;
 
         const float HardPadding = 2f;
+        /// <summary>Ab drei Autos rückt das Bild so viele Meter nach unten, weil oben eine Reihe Anzeigen liegt.</summary>
+        const float RoomForHud = 1.3f;
         const float ShakeSpeed = 24f;
 
         Camera view;
@@ -161,9 +163,19 @@ namespace Trunkd
         Vector3 DesiredFocus()
         {
             Vector3 sum = Vector3.zero;
-            foreach (Transform target in targets) sum += Tracked(target);
-            return Vector3.Lerp(sum / targets.Length, arenaCenter, centerPull);
+            int count = 0;
+            foreach (CarController car in cars)
+            {
+                if (!IsWatched(car)) continue;
+                sum += Tracked(car.transform);
+                count++;
+            }
+            if (count == 0) return arenaCenter;
+            Vector3 middle = Vector3.Lerp(sum / count, arenaCenter, centerPull);
+            return count > 2 ? middle + Vector3.forward * RoomForHud : middle;
         }
+
+        static bool IsWatched(CarController car) => car.gameObject.activeInHierarchy && !car.IsOut;
 
         /// <summary>Position eines Autos, begrenzt auf den Bereich, den die Kamera zeigen soll.</summary>
         Vector3 Tracked(Transform target)
@@ -176,9 +188,10 @@ namespace Trunkd
         float RequiredDistance(Vector3 around, float margin)
         {
             float required = 0f;
-            foreach (Transform target in targets)
+            foreach (CarController car in cars)
             {
-                Vector3 local = Quaternion.Inverse(viewAngle) * (Tracked(target) - around);
+                if (!IsWatched(car)) continue;
+                Vector3 local = Quaternion.Inverse(viewAngle) * (Tracked(car.transform) - around);
                 required = Mathf.Max(required, DistanceToFit(local, margin, normalFov, view.aspect));
             }
             return required;

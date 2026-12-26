@@ -15,6 +15,7 @@ namespace Trunkd
         [SerializeField] KeyField keys;
         [SerializeField] HitStop hitStop;
         [SerializeField] CarVisual[] cars;
+        [SerializeField] ParticleSystem confetti;
         [SerializeField] ParticleSystem starBits;
         [SerializeField] ParticleSystem rings;
         [SerializeField] ParticleSystem dust;
@@ -26,6 +27,7 @@ namespace Trunkd
         {
             hits.Impacted += OnImpact;
             keys.Taken += OnKeyTaken;
+            match.KnockedOut += OnKnockedOut;
             foreach (ArenaMap map in maps.All)
             {
                 map.wall.Hit += OnWallHit;
@@ -34,7 +36,7 @@ namespace Trunkd
             }
             foreach (CarVisual car in cars)
             {
-                car.Landed += car == cars[0] ? OnLandedOne : OnLandedTwo;
+                car.Landed += OnLanded;
                 car.GetComponent<NitroEffects>().Ignited += OnIgnited;
                 car.GetComponent<CarPose>().Dropped += OnDropped;
             }
@@ -44,6 +46,7 @@ namespace Trunkd
         {
             hits.Impacted -= OnImpact;
             keys.Taken -= OnKeyTaken;
+            match.KnockedOut -= OnKnockedOut;
             foreach (ArenaMap map in maps.All)
             {
                 map.wall.Hit -= OnWallHit;
@@ -53,7 +56,7 @@ namespace Trunkd
             foreach (CarVisual car in cars)
             {
                 if (car == null) continue;
-                car.Landed -= car == cars[0] ? OnLandedOne : OnLandedTwo;
+                car.Landed -= OnLanded;
                 car.GetComponent<NitroEffects>().Ignited -= OnIgnited;
                 car.GetComponent<CarPose>().Dropped -= OnDropped;
             }
@@ -67,13 +70,22 @@ namespace Trunkd
 
             if (match.Phase == lastPhase) return;
             lastPhase = match.Phase;
-            if (match.WonByFall && lastPhase is RoundPhase.RoundOver or RoundPhase.MatchOver)
-            {
-                view.Shake(0.45f);
-                input.Rumble(1 - match.RoundWinner, 0.8f, 0.4f, 0.5f);
-            }
             if (lastPhase == RoundPhase.HitMoment)
-                for (int player = 0; player < 2; player++) input.Rumble(player, 1f, 1f, 0.55f);
+                for (int player = 0; player < cars.Length; player++) input.Rumble(player, 1f, 1f, 0.55f);
+        }
+
+        /// <summary>Jemand scheidet aus, ohne dass die große Treffer-Szene läuft.</summary>
+        void OnKnockedOut(int player, bool fell)
+        {
+            view.Shake(0.45f);
+            input.Rumble(player, 0.9f, 0.6f, 0.5f);
+            if (fell) return;
+            Vector3 place = cars[player].transform.position;
+            cars[player].Kick(Vector3.up, 2f);
+            Stars(place + Vector3.up, 22, 13f);
+            Ring(place, 7f);
+            confetti.transform.position = place + Vector3.up;
+            confetti.Play();
         }
 
         void OnImpact(Impact impact)
@@ -82,7 +94,7 @@ namespace Trunkd
             float force = Mathf.Clamp01(impact.Speed / 16f);
             float kick = graze ? 0.25f : Mathf.Lerp(0.6f, 1.3f, force);
             cars[impact.Attacker].Kick(-impact.Direction, kick * 0.7f);
-            cars[1 - impact.Attacker].Kick(impact.Direction, kick);
+            cars[impact.Victim].Kick(impact.Direction, kick);
             Stars(impact.Point + Vector3.up * 0.5f, graze ? 2 : Mathf.RoundToInt(Mathf.Lerp(6f, 14f, force)), 5f + 6f * force);
             if (graze) return;
 
@@ -91,7 +103,8 @@ namespace Trunkd
             view.Shake(0.2f + 0.3f * force);
             view.Punch(impact.Direction * (0.5f + force));
             hitStop.Begin(Mathf.Lerp(0.04f, 0.09f, force));
-            for (int player = 0; player < 2; player++) input.Rumble(player, 0.7f * force, 0.5f * force, 0.18f);
+            input.Rumble(impact.Attacker, 0.7f * force, 0.5f * force, 0.18f);
+            input.Rumble(impact.Victim, 0.7f * force, 0.5f * force, 0.18f);
         }
 
         void OnWallHit(CarController car, Vector3 point, float speed)
@@ -138,9 +151,6 @@ namespace Trunkd
             input.Rumble(PlayerOf(car), 0.35f, 0.8f, 0.35f);
         }
 
-        void OnLandedOne(float strength) => OnLanded(cars[0], strength);
-        void OnLandedTwo(float strength) => OnLanded(cars[1], strength);
-
         void OnLanded(CarVisual car, float strength)
         {
             Ring(car.transform.position, 1.5f + 2.5f * strength);
@@ -156,7 +166,7 @@ namespace Trunkd
             if (match.Phase != RoundPhase.Menu) view.Shake(0.2f);
         }
 
-        int PlayerOf(CarController car) => car.gameObject == cars[0].gameObject ? 0 : 1;
+        int PlayerOf(CarController car) => System.Array.FindIndex(cars, other => other.gameObject == car.gameObject);
 
         void Stars(Vector3 point, int count, float speed)
         {

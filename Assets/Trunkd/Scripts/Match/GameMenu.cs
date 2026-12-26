@@ -12,7 +12,7 @@ namespace Trunkd
     [RequireComponent(typeof(PanelRenderer))]
     public sealed class GameMenu : MonoBehaviour
     {
-        enum Page { Main, Maps, Online, Join, Waiting, Pause }
+        enum Page { Main, Players, Maps, Online, Join, Waiting, Pause }
 
         const string VolumeKey = "Volume";
         readonly (string name, float volume)[] volumeSteps = { ("AUS", 0f), ("LEISE", 0.3f), ("MITTEL", 0.6f), ("LAUT", 1f) };
@@ -27,6 +27,9 @@ namespace Trunkd
         VisualElement root;
         VisualElement title;
         VisualElement help;
+        VisualElement hint;
+        VisualElement slogan;
+        PlayerCards cards;
         VisualElement sign;
         Label signTitle;
         Label signTagline;
@@ -41,6 +44,9 @@ namespace Trunkd
         (string text, Action run)[] entries = Array.Empty<(string, Action)>();
         int selected;
         int volumeStep;
+        /// <summary>Warteraum, wie er zuletzt angezeigt wurde.</summary>
+        (bool inRoom, int present, bool copied) shownRoom;
+        bool copied;
         bool wasOpen;
         /// <summary>Hat Start gerade die Revanche ausgelöst oder die Treffer-Szene übersprungen, darf er nicht auch noch pausieren.</summary>
         RoundPhase lastPhase;
@@ -67,6 +73,9 @@ namespace Trunkd
             root = newRoot.Q("menu");
             title = root.Q("title");
             help = root.Q("help");
+            hint = root.Q("hint");
+            slogan = root.Q("slogan");
+            cards = new PlayerCards(root.Q("cards"));
             sign = root.Q("sign");
             signTitle = root.Q<Label>("sign-title");
             signTagline = root.Q<Label>("sign-tagline");
@@ -121,9 +130,10 @@ namespace Trunkd
                 else if (input.SubmitPressed) Run(0);
                 return;
             }
-            if (page == Page.Maps && input.PausePressed)
+            if (page is Page.Maps or Page.Players && input.PausePressed)
             {
-                LeaveMaps();
+                if (page == Page.Maps) LeaveMaps();
+                else Show(Page.Main);
                 return;
             }
             if (input.MenuStep != 0) Select((selected + input.MenuStep + entries.Length) % entries.Length);
@@ -157,17 +167,27 @@ namespace Trunkd
             root.EnableInClassList("menu--stage", onStage);
             ShowIf(sign, isMaps);
             ShowIf(title, page != Page.Pause && !isMaps);
-            ShowIf(help, isMain);
+            // Im Warteraum brauchen Code und Spielerkarten den Platz.
+            ShowIf(slogan, page != Page.Waiting);
+            ShowIf(help, page is Page.Main or Page.Players or Page.Waiting);
+            ShowIf(hint, page is Page.Main or Page.Players);
             ShowIf(heading, page == Page.Pause || isMaps);
             heading.text = isMaps ? "SPIELFELD" : "PAUSE";
-            ShowIf(status, page is Page.Online or Page.Join or Page.Waiting);
+            ShowIf(status, page is Page.Players or Page.Online or Page.Join or Page.Waiting);
             ShowIf(codeField, page == Page.Join);
-            ShowIf(code, false);
+            // Auch mitten im Match können Freunde noch dazukommen.
+            ShowIf(code, page == Page.Pause && match.IsOnline);
+            code.text = online.Code;
+            if (isMain) cards.Show(PlayerSet.FirstOnes(2), player => PlayerCards.Local(player, 0));
             entries = page switch
             {
                 Page.Main => new (string, Action)[]
                 {
-                    ("ZU ZWEIT AN EINEM PC", () => ShowMaps(false)), ("ONLINE SPIELEN", () => Show(Page.Online)), (VolumeText, NextVolume), ("BEENDEN", Quit)
+                    ("AN EINEM PC SPIELEN", () => Show(Page.Players)), ("ONLINE SPIELEN", () => Show(Page.Online)), (VolumeText, NextVolume), ("BEENDEN", Quit)
+                },
+                Page.Players => new (string, Action)[]
+                {
+                    ("ZU ZWEIT", () => PlayHere(2)), ("ZU DRITT", () => PlayHere(3)), ("ZU VIERT", () => PlayHere(4)), ("ZURÜCK", () => Show(Page.Main))
                 },
                 Page.Maps => MapEntries(),
                 Page.Online => new (string, Action)[]
@@ -181,17 +201,26 @@ namespace Trunkd
                     ("WEITER", Resume), (VolumeText, NextVolume), (match.IsOnline ? "SPIEL VERLASSEN" : "HAUPTMENÜ", BackToMenu)
                 }
             };
-            if (page == Page.Online) status.text = online.Message == "" ? "Jeder spielt an seinem eigenen PC" : online.Message;
+            if (page == Page.Online) status.text = online.Message == "" ? "Bis zu vier Spieler, jeder an seinem eigenen PC" : online.Message;
             if (page == Page.Join)
             {
-                status.text = "Code von deinem Mitspieler eingeben";
+                status.text = "Code von deinem Freund eingeben";
                 codeField.SetValueWithoutNotify("");
                 codeField.schedule.Execute(() => codeField.Focus()).StartingIn(50);
             }
             else codeField.Blur();
-            selected = isMaps ? match.MapChoice : 0;
+            selected = isMaps ? match.MapChoice : page == Page.Players ? match.LocalPlayers - 2 : 0;
             ShowRows();
-            if (page == Page.Waiting) ShowWaiting();
+            if (page != Page.Waiting) return;
+            shownRoom = default;
+            copied = false;
+            ShowWaiting();
+        }
+
+        void PlayHere(int count)
+        {
+            match.SetLocalPlayers(count);
+            ShowMaps(false);
         }
 
         void ShowMaps(bool forOnline)
@@ -200,7 +229,7 @@ namespace Trunkd
             Show(Page.Maps);
         }
 
-        void LeaveMaps() => Show(choosesForOnline ? Page.Online : Page.Main);
+        void LeaveMaps() => Show(choosesForOnline ? Page.Online : Page.Players);
 
         /// <summary>Alle Spielfelder, dann "jede Runde anders", dann zurück.</summary>
         (string, Action)[] MapEntries()
@@ -223,22 +252,41 @@ namespace Trunkd
             else match.StartMatch();
         }
 
+        /// <summary>Warteraum: Code, wer schon da ist, und beim Gastgeber der Startknopf.</summary>
         void ShowWaiting()
         {
-            bool hasCode = online.Status == OnlineStatus.WaitingForGuest;
-            status.text = hasCode ? "Schick deinem Mitspieler diesen Code" : "Verbinde ...";
+            bool inRoom = online.Status == OnlineStatus.InRoom;
+            PlayerSet present = online.Room != null ? online.Room.Players : PlayerSet.FirstOnes(1);
+            status.text = !inRoom ? "Verbinde ..."
+                : !online.IsHost ? "Du bist dabei! Gleich startet der Gastgeber."
+                : online.CanStart ? "Alle da? Dann los!" : "Schick deinen Freunden diesen Code";
             code.text = online.Code;
-            ShowIf(code, hasCode);
-            if (!hasCode || entries.Length > 1) return;
-            entries = new (string, Action)[] { ("CODE KOPIEREN", CopyCode), ("ABBRECHEN", online.Leave) };
+            ShowIf(code, inRoom && online.Code != "");
+            ShowIf(help, inRoom);
+            var now = (inRoom, present.Count, copied);
+            if (now == shownRoom || !inRoom) return;
+
+            if (shownRoom.inRoom && present.Count > shownRoom.present) sounds.Play(Sfx.Key, 0.7f);
+            int me = online.IsHost ? 0 : online.Room.Seat;
+            PlayerSet everyone = PlayerSet.FirstOnes(PlayerSet.Max);
+            cards.Show(everyone, player => (Drivers.NameOf(player), player == me ? "das bist du" : present.Contains(player) ? "ist dabei" : "noch frei", ""), everyone.Without(present));
+
+            string copy = copied ? "KOPIERT!" : "CODE KOPIEREN";
+            entries = online.IsHost
+                ? new (string, Action)[] { (online.CanStart ? $"LOS GEHT'S ZU {CountName(present.Count)}" : "WARTE AUF MITSPIELER", online.StartMatch), (copy, CopyCode), ("ABBRECHEN", online.Leave) }
+                : new (string, Action)[] { (copy, CopyCode), ("VERLASSEN", online.Leave) };
+            // Die Zeilen bleiben an ihrem Platz, damit niemand aus Versehen startet, wenn gerade jemand beitritt.
+            if (!shownRoom.inRoom) selected = online.IsHost ? 1 : 0;
+            shownRoom = now;
             ShowRows();
         }
+
+        static string CountName(int count) => count switch { 2 => "ZWEIT", 3 => "DRITT", _ => "VIERT" };
 
         void CopyCode()
         {
             GUIUtility.systemCopyBuffer = online.Code;
-            entries[0].text = "KOPIERT!";
-            ShowRows();
+            copied = true;
         }
 
         void Join()
@@ -265,6 +313,7 @@ namespace Trunkd
                 signTitle.text = match.ChangesMapEveryRound ? "Jede Runde anders" : match.Maps.Current.title;
                 signTagline.text = match.ChangesMapEveryRound ? "Alle Spielfelder der Reihe nach." : match.Maps.Current.tagline;
             }
+            if (page == Page.Players) ShowSeats();
             for (int i = 0; i < rows.Length; i++)
             {
                 ShowIf(rows[i], i < entries.Length);
@@ -272,6 +321,16 @@ namespace Trunkd
                 rows[i].text = entries[i].text;
                 rows[i].EnableInClassList("menu__row--selected", i == selected);
             }
+        }
+
+        /// <summary>Zeigt, wer womit fährt, passend zur ausgewählten Zeile.</summary>
+        void ShowSeats()
+        {
+            int count = selected < 3 ? selected + 2 : match.LocalPlayers, pads = input.GamepadCount, needed = count - 2;
+            status.text = needed == 0 ? "Zwei Spieler teilen sich die Tastatur"
+                : pads >= needed ? "Alle Gamepads sind bereit"
+                : needed == 1 ? "Der Frosch braucht ein Gamepad" : $"Frosch und Ente brauchen zwei Gamepads ({pads} da)";
+            cards.Show(PlayerSet.FirstOnes(count), player => PlayerCards.Local(player, pads));
         }
 
         void Run(int row)

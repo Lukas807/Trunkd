@@ -13,7 +13,7 @@ namespace Trunkd
     public sealed class MatchRules : ScriptableObject
     {
         [Header("Sieg")]
-        [Tooltip("Wer bekommt den Punkt, wenn ein Auto einen Volltreffer landet?")]
+        [Tooltip("Wer bleibt nach einem Volltreffer im Rennen? Den Punkt bekommt, wer als Letzter übrig ist.")]
         public WinnerRule winnerRule = WinnerRule.DriverWins;
         [Tooltip("So viele gewonnene Runden entscheiden das Match. 3 = Best of 5.")]
         [Min(1)] public int roundsToWin = 3;
@@ -27,7 +27,7 @@ namespace Trunkd
         [Range(5f, 90f)] public float maxHitAngle = 50f;
         [Tooltip("An: Auch rückwärts mit dem Heck gerammt zählt. Aus: nur mit der Front.")]
         public bool reverseHitsCount = true;
-        [Tooltip("Treffen beide innerhalb dieser Sekunden, wird die Runde wiederholt.")]
+        [Tooltip("Treffen sich zwei innerhalb dieser Sekunden gegenseitig, sind beide raus. Bleibt niemand übrig, wird die Runde wiederholt.")]
         [Min(0f)] public float tieWindow = 0.08f;
 
         [Header("Falls ein Auto doch hinter die Bande gerät")]
@@ -56,7 +56,7 @@ namespace Trunkd
         [Tooltip("Kleinste Größe als Anteil der vollen Arena.")]
         [Range(0.4f, 1f)] public float smallestSize = 0.5f;
 
-        /// <param name="attacker">Spieler (0 oder 1), der den anderen gerammt hat.</param>
-        public int WinnerOfHit(int attacker) => winnerRule == WinnerRule.DriverWins ? attacker : 1 - attacker;
+        /// <summary>Wer nach einem Volltreffer aus der Runde ausscheidet.</summary>
+        public int LoserOfHit(int attacker, int victim) => winnerRule == WinnerRule.DriverWins ? victim : attacker;
     }
 }

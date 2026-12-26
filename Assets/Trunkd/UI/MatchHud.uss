@@ -2,6 +2,8 @@
 .hud, .menu {
     --one: #DF2A20;
     --two: #2A6FDC;
+    --three: #2F9A3C;
+    --four: #F2952E;
     --yellow: #FFBE3C;
     --ink: #43210F;
     --paper: #FFF3DF;
@@ -60,6 +62,8 @@
 }
 .portrait--one { background-color: var(--one); background-image: url("../Icon/Boller.png"); }
 .portrait--two { background-color: var(--two); background-image: url("../Icon/Frieda.png"); }
+.portrait--three { background-color: var(--three); background-image: url("../Icon/Frosch.png"); }
+.portrait--four { background-color: var(--four); background-image: url("../Icon/Ente.png"); }
 .portrait--big { width: 112px; height: 112px; border-radius: 56px; }
 
 /* Nitrotank unter der Karte */
@@ -87,6 +91,24 @@
 .nitro--burning .nitro__label { color: var(--ink); }
 .player--right { align-items: flex-end; }
 .player--right .nitro { margin: 8px 12px 0 0; }
+
+/* Zu dritt und viert: vier schmalere Karten nebeneinander, Ausgeschiedene verblassen */
+.side { flex-direction: row; }
+.hud--crowd .player { margin-right: 18px; }
+.hud--crowd .player--right { margin: 0 0 0 18px; }
+.hud--crowd .chip { padding: 7px 16px 5px 10px; border-bottom-width: 9px; border-radius: 36px; }
+.hud--crowd .portrait { width: 70px; height: 70px; border-radius: 35px; margin-right: 10px; }
+.hud--crowd .portrait--big { width: 92px; height: 92px; border-radius: 46px; }
+.hud--crowd .chip__name { font-size: 31px; }
+.hud--crowd .chip__note { font-size: 19px; }
+.hud--crowd .pips { margin-left: 12px; }
+.hud--crowd .pip { width: 27px; height: 27px; margin: 0 3px; border-radius: 14px; border-width: 4px; }
+.hud--crowd .pip--won { border-width: 2px; }
+.hud--crowd .nitro { width: 250px; height: 32px; border-radius: 16px; }
+.hud--crowd .timer { font-size: 72px; min-width: 150px; padding: 2px 26px 6px 26px; }
+.hud--crowd .timer--alarm { font-size: 34px; padding: 18px 20px; }
+.player { transition-property: opacity; transition-duration: 0.3s; }
+.player--out { opacity: 0.42; }
 
 /* Ortsschild des Spielfelds */
 .sign { position: absolute; left: 44px; bottom: 36px; align-items: flex-start; }
@@ -178,6 +200,8 @@
 .banner--hit { font-size: 190px; rotate: -4deg; translate: 0 610px; -unity-text-outline-width: 13px; }
 .player-one { color: #FF5A5F; }
 .player-two { color: #58B4FF; }
+.player-three { color: #7ADB5A; }
+.player-four { color: #FFB84D; }
 .subline {
     font-size: 60px;
     color: var(--yellow);
@@ -204,6 +228,10 @@
 }
 .controls { flex-direction: row; }
 .card { width: 400px; margin: 0 18px; padding: 10px 24px 8px 16px; }
+.card--empty { opacity: 0.5; }
+.controls--crowd .card { width: 372px; margin: 0 10px; }
+.controls--crowd .portrait--big { width: 92px; height: 92px; border-radius: 46px; }
+.controls--crowd .card__keys { font-size: 31px; }
 .card__name { font-size: 46px; color: var(--ink); margin: 0; padding: 0; }
 .card__keys {
     font-size: 36px;

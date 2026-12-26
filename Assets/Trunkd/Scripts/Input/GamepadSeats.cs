@@ -1,25 +1,34 @@
+using System;
+
 namespace Trunkd
 {
     /// <summary>
     /// Merkt sich, welches Gamepad zu welchem Spieler gehört. Wer eins hat, behält es, bis es getrennt wird.
-    /// Das erste Gamepad bekommt Spieler 2, damit Spieler 1 allein an der Tastatur sitzt.
+    /// Zuerst sind Spieler 3 und 4 dran, weil sie keine Tasten haben, dann Spieler 2.
+    /// Spieler 1 kommt zuletzt, damit er möglichst allein an der Tastatur sitzt.
     /// </summary>
     public sealed class GamepadSeats
     {
         public const int None = -1;
-        static readonly int[] JoinOrder = { 1, 0 };
 
-        readonly int[] deviceOfPlayer = { None, None };
+        readonly int[] deviceOfPlayer = new int[PlayerSet.Max];
+        readonly int[] joinOrder;
 
+        /// <param name="players">So viele spielen mit, 2 bis 4.</param>
+        public GamepadSeats(int players)
+        {
+            joinOrder = players switch { 2 => new[] { 1, 0 }, 3 => new[] { 2, 1, 0 }, _ => new[] { 2, 3, 1, 0 } };
+            Array.Fill(deviceOfPlayer, None);
+        }
+
+        public int Players => joinOrder.Length;
         public int DeviceOf(int player) => deviceOfPlayer[player];
 
         /// <returns>true, wenn sich eine Zuordnung geändert hat.</returns>
         public bool Connect(int deviceId)
         {
-            foreach (int owned in deviceOfPlayer)
-                if (owned == deviceId) return false;
-
-            foreach (int player in JoinOrder)
+            if (Array.IndexOf(deviceOfPlayer, deviceId) >= 0) return false;
+            foreach (int player in joinOrder)
             {
                 if (deviceOfPlayer[player] != None) continue;
                 deviceOfPlayer[player] = deviceId;
@@ -31,13 +40,10 @@ namespace Trunkd
         /// <returns>true, wenn sich eine Zuordnung geändert hat.</returns>
         public bool Disconnect(int deviceId)
         {
-            for (int player = 0; player < deviceOfPlayer.Length; player++)
-            {
-                if (deviceOfPlayer[player] != deviceId) continue;
-                deviceOfPlayer[player] = None;
-                return true;
-            }
-            return false;
+            int player = Array.IndexOf(deviceOfPlayer, deviceId);
+            if (player < 0) return false;
+            deviceOfPlayer[player] = None;
+            return true;
         }
     }
 }

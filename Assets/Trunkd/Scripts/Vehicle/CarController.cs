@@ -36,6 +36,11 @@ namespace Trunkd
         /// <summary>In jedem Physikschritt, in dem dieses Auto ein anderes berührt. Erster Wert ist dieses Auto.</summary>
         public event Action<CarController, Collision> TouchingCar;
 
+        /// <summary>Steht auf dem Feld und fährt. Falsch bei leeren Plätzen und nach dem Ausscheiden.</summary>
+        public bool IsDriving => isActiveAndEnabled;
+        /// <summary>Ausgeschieden, während die anderen weiterspielen: Die Kamera folgt ihm nicht mehr.</summary>
+        public bool IsOut { get; private set; }
+
         public CarTuning Tuning => tuning;
         public Rigidbody Body => body;
         public float Throttle => throttle;
@@ -111,6 +116,7 @@ namespace Trunkd
         public void ResetTo(Vector3 position, Quaternion rotation)
         {
             enabled = true;
+            IsOut = false;
             body.detectCollisions = true;
             transform.SetPositionAndRotation(position, rotation);
             body.position = position;
@@ -132,6 +138,15 @@ namespace Trunkd
             body.detectCollisions = false;
             body.linearVelocity = velocity;
             body.angularVelocity = Vector3.Cross(Vector3.up, velocity).normalized * 7f + Vector3.up * 4f;
+        }
+
+        /// <summary>Scheidet aus der laufenden Runde aus.</summary>
+        public void DropOut()
+        {
+            enabled = false;
+            IsOut = true;
+            IsBoosting = false;
+            throttle = steer = 0f;
         }
 
         void FixedUpdate()

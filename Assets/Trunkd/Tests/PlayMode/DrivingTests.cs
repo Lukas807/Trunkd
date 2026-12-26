@@ -24,6 +24,7 @@ namespace Trunkd.Tests
             foreach (Bumper bumper in Object.FindObjectsByType<Bumper>()) bumper.gameObject.SetActive(false);
             one = GameObject.Find("Car Player 1").GetComponent<CarController>();
             two = GameObject.Find("Car Player 2").GetComponent<CarController>();
+            foreach (string other in new[] { "Car Player 3", "Car Player 4" }) GameObject.Find(other).SetActive(false);
             Time.timeScale = 8f;
             yield return Seconds(0.4f);
         }

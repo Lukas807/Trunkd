@@ -26,6 +26,7 @@ namespace Trunkd
         {
             hits.Impacted += OnImpact;
             keys.Taken += OnKeyTaken;
+            match.KnockedOut += OnKnockedOut;
             foreach (ArenaMap map in maps.All)
             {
                 map.wall.Hit += OnWallHit;
@@ -38,6 +39,7 @@ namespace Trunkd
         {
             hits.Impacted -= OnImpact;
             keys.Taken -= OnKeyTaken;
+            match.KnockedOut -= OnKnockedOut;
             foreach (ArenaMap map in maps.All)
             {
                 map.wall.Hit -= OnWallHit;
@@ -66,6 +68,12 @@ namespace Trunkd
         void OnFoamPopped(Vector3 _) => Play(Sfx.Foam, 0.6f, Vary(1f));
         void OnKeyTaken(WindupKey _, int __) => Play(Sfx.Key, 0.9f, Vary(1f));
 
+        void OnKnockedOut(int _, bool fell)
+        {
+            Play(fell ? Sfx.Fall : Sfx.Crash, 0.9f);
+            if (!fell) Play(Sfx.Fly, 0.8f);
+        }
+
         static float Vary(float pitch) => pitch * Random.Range(0.92f, 1.09f);
 
         void Update()
@@ -76,12 +84,10 @@ namespace Trunkd
 
             if (match.Phase == lastPhase) return;
             lastPhase = match.Phase;
-            bool fell = match.WonByFall && lastPhase is RoundPhase.RoundOver or RoundPhase.MatchOver;
-            if (fell) Play(Sfx.Fall);
             if (lastPhase == RoundPhase.Playing) Play(Sfx.Go, 0.7f);
             else if (lastPhase == RoundPhase.RoundOver && match.RoundWinner >= 0)
             {
-                if (!fell) Play(Sfx.Point);
+                if (!match.WonByFall) Play(Sfx.Point);
                 Play(Sfx.Cheer, 0.45f);
             }
             else if (lastPhase == RoundPhase.MatchOver)
