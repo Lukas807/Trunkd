@@ -520,6 +520,10 @@ public static class BuildScene
         voice.playOnAwake = false;
         voice.spatialBlend = 0f;
         Set(carSounds, "voice", voice);
+        var mouth = car.AddComponent<AudioSource>();
+        mouth.playOnAwake = false;
+        mouth.spatialBlend = 0f;
+        Set(carSounds, "mouth", mouth);
         Set(carSounds, "ignite", Clip("Nitro"));
         Set(carSounds, "land", Clip("Land"));
         Set(carSounds, "splash", Clip("Splash"));
@@ -641,6 +645,7 @@ public static class BuildScene
         Set(hud, "cars", cars);
         Set(hud, "input", input);
         GameSounds sounds = BuildSounds(match, hits);
+        Set(sounds, "cars", System.Array.ConvertAll(placed, car => (Object)car.GetComponent<CarSounds>()));
         Set(sounds, "maps", maps);
         Set(sounds, "keys", keys);
         OnlineSession online = BuildOnline(match, input, cars);
@@ -657,6 +662,8 @@ public static class BuildScene
             Set(placed[player].GetComponent<SkidEffects>(), "marks", marks);
             Set(placed[player].GetComponent<CarSounds>(), "match", match);
             SetFloat(placed[player].GetComponent<CarSounds>(), "tone", tones[player]);
+            Set(placed[player].GetComponent<CarSounds>(), "ouch", Clip("Ouch" + player));
+            Set(placed[player].GetComponent<CarSounds>(), "laugh", Clip("Laugh" + player));
         }
 
         ParticleSystem starBits = BuildBits("Stars", "Star_Bit", 0.3f, 0.75f, 0.9f, 1.5f);
@@ -692,12 +699,14 @@ public static class BuildScene
     static GameSounds BuildSounds(RoundManager match, HitDetector hits)
     {
         var go = new GameObject("Sounds");
-        var source = go.AddComponent<AudioSource>();
-        source.playOnAwake = false;
-        source.spatialBlend = 0f;
         var sounds = go.AddComponent<GameSounds>();
-        Set(sounds, "clips", System.Array.ConvertAll(System.Enum.GetNames(typeof(Sfx)),
-            name => (Object)Clip(name)));
+        var clips = new List<Object>();
+        foreach (string name in System.Enum.GetNames(typeof(Sfx)))
+        {
+            if (Clip(name) != null) clips.Add(Clip(name));
+            for (int take = 0; Clip(name + take) != null; take++) clips.Add(Clip(name + take));
+        }
+        Set(sounds, "clips", clips.ToArray());
         Set(sounds, "match", match);
         Set(sounds, "hits", hits);
         return sounds;

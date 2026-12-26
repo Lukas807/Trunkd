@@ -10,7 +10,7 @@
 | Programmsymbol und Porträts in `Assets/Trunkd/Icon` | im Spiel aus den eigenen Modellen fotografiert (`Tools/Portraits.cs`), Zielscheibe gerechnet (`Tools/make_textures.py`) | selbst erstellt |
 | Texturen in `Assets/Trunkd/Textures` (Dielen, Maserung, Flausch, Fliesen, Schneidematte, Sand) | rechnerisch erzeugt (`Tools/make_textures.py`) | selbst erstellt |
 | Spiegelung `Assets/Trunkd/Materials/RoomReflection.cubemap` | im Projekt berechnet (`Tools/BuildScene.cs`) | selbst erstellt |
-| Sounds in `Assets/Trunkd/Audio` | mit ElevenLabs Sound Effects (Modell v3) erzeugt, danach gekürzt und in der Lautstärke angeglichen | Nutzungsbedingungen von ElevenLabs, erzeugt mit einem bezahlten Tarif (Creator) |
+| Sounds in `Assets/Trunkd/Audio` | Einzelaufnahmen mit ElevenLabs Sound Effects (Modell v3) erzeugt (liegen in `Tools/SoundSources`), daraus mit `Tools/make_sounds.py` gestimmt, gemischt und in der Lautstärke angeglichen | Nutzungsbedingungen von ElevenLabs, erzeugt mit einem bezahlten Tarif (Creator) |
 | Schrift `Assets/Trunkd/UI/Fonts/LilitaOne-Regular.ttf` | [Google Fonts: Lilita One](https://github.com/google/fonts/tree/main/ofl/lilitaone) | SIL Open Font License 1.1, Text liegt daneben |
 | Schrift `Assets/Trunkd/UI/Fonts/Baloo2.ttf` | [Google Fonts: Baloo 2](https://github.com/google/fonts/tree/main/ofl/baloo2) | SIL Open Font License 1.1, Text liegt daneben |
 

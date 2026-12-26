@@ -301,7 +301,7 @@ namespace Trunkd
         {
             if (row == selected) return;
             selected = row;
-            sounds.Play(Sfx.Select, 0.6f);
+            sounds.Play(Sfx.Select, 0.6f, GameSounds.RowTone(row));
             ShowRows();
         }
 

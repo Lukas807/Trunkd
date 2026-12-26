@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Trunkd
 {
-    /// <summary>Geräusche eines Autos: Motorbrummen nach Tempo, Quietschen nach Rutschen, Nitro, Landung und Platschen.</summary>
+    /// <summary>Geräusche eines Autos und seiner Figur: Motorbrummen nach Tempo, Quietschen nach Rutschen, Nitro, Landung, Platschen, Schreck und Lachen.</summary>
     public sealed class CarSounds : MonoBehaviour
     {
         [SerializeField] CarController car;
@@ -18,6 +18,12 @@ namespace Trunkd
         [SerializeField] AudioClip ignite;
         [SerializeField] AudioClip land;
         [SerializeField] AudioClip splash;
+        [Header("Stimme der Figur")]
+        [SerializeField] AudioSource mouth;
+        [SerializeField] AudioClip ouch;
+        [SerializeField] AudioClip laugh;
+        [Range(0f, 1f)] [SerializeField] float mouthVolume = 0.8f;
+        [Header("Mischung")]
         [Tooltip("Verstimmt die Autos leicht gegeneinander, damit man sie unterscheiden kann.")]
         [SerializeField] float tone = 1f;
         [SerializeField] float idleVolume = 0.05f;
@@ -52,6 +58,24 @@ namespace Trunkd
         void OnIgnited(CarController _) => Say(ignite, 0.85f);
         void OnLanded(CarVisual _, float strength) => Say(land, Mathf.Lerp(0.3f, 0.9f, strength));
 
+        /// <summary>Die Figur erschrickt.</summary>
+        public void Ouch(float pitch = 1f, float delay = 0f) => Speak(ouch, pitch, delay);
+
+        /// <summary>Die Figur lacht über ihren Sieg.</summary>
+        public void Laugh(float delay = 0f) => Speak(laugh, 1f, delay);
+
+        void Speak(AudioClip clip, float pitch, float delay)
+        {
+            if (!isActiveAndEnabled) return;
+            mouth.clip = clip;
+            mouth.volume = mouthVolume;
+            mouth.pitch = pitch;
+            mouth.panStereo = Side;
+            mouth.PlayDelayed(delay);
+        }
+
+        float Side => Mathf.Clamp(transform.position.x / 28f, -0.6f, 0.6f);
+
         void Say(AudioClip clip, float loudness)
         {
             if (!Audible) return;
@@ -74,8 +98,7 @@ namespace Trunkd
             motor.pitch = Mathf.LerpUnclamped(0.7f, 1.65f, revs) * tone * slow;
             tyres.pitch = Mathf.Lerp(0.85f, 1.12f, pace) * tone * slow;
             jet.pitch = Mathf.Lerp(0.8f, 1.2f, pace * 0.6f) * tone * slow;
-            float side = Mathf.Clamp(transform.position.x / 28f, -0.6f, 0.6f);
-            motor.panStereo = tyres.panStereo = jet.panStereo = voice.panStereo = side;
+            motor.panStereo = tyres.panStereo = jet.panStereo = voice.panStereo = Side;
 
             bool wet = car.Ground.IsWet;
             if (wet && !wasWet && pace > 0.25f) Say(splash, Mathf.Lerp(0.4f, 0.9f, pace));

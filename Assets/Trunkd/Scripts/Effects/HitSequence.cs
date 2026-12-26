@@ -102,6 +102,7 @@ namespace Trunkd
             driverLook.Kick(-push, 1.2f);
             victimLook.Kick(push, 2f);
             sounds.Play(Sfx.Crash);
+            victim.GetComponent<CarSounds>().Ouch(0.72f, 0.3f); // in Zeitlupe, darum tief und lang
             view.Shake(0.8f);
             view.StartCloseUp(middle + push * 0.6f + Vector3.up * 0.5f, push, closeUpDistance);
             Time.timeScale = normalTimeScale * slowMotion;
@@ -134,6 +135,7 @@ namespace Trunkd
             yield return Animate(flightTime, _ => trail.TrailSmoke());
 
             // 3. Freudentanz: zwei Hüpfer mit Drehung
+            driver.GetComponent<CarSounds>().Laugh();
             yield return Animate(danceTime, p =>
             {
                 float hop = Mathf.Abs(Mathf.Sin(p * 2f * Mathf.PI));
