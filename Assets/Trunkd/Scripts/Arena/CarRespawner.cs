@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Trunkd
 {
     /// <summary>
     /// Stellt Autos zu Rundenbeginn auf. Als Sicherheitsnetz holt es ein Auto zurück, das doch hinter die Bande gerät,
-    /// auf den Startplatz, der am weitesten von allen Gegnern entfernt ist.
+    /// auf den freien Platz, der am weitesten von allen Gegnern entfernt ist.
     /// </summary>
     public sealed class CarRespawner : MonoBehaviour
     {
@@ -22,16 +23,18 @@ namespace Trunkd
             shields = System.Array.ConvertAll(cars, car => car.GetComponent<CarShield>());
         }
 
-        /// <summary>Stellt diese Spieler der Reihe nach auf, alle anderen Autos verschwinden.</summary>
-        public void PlaceAtStart(PlayerSet players)
+        /// <summary>Stellt diese Spieler auf ausgeloste Plätze, alle anderen Autos verschwinden.</summary>
+        /// <param name="luck">Losnummer der Runde.</param>
+        public void PlaceAtStart(PlayerSet players, int luck)
         {
+            List<StartPlace> places = maps.Current.DrawStarts(players.Count, luck);
             int place = 0;
             for (int i = 0; i < cars.Length; i++)
             {
                 waiting[i] = 0f;
                 cars[i].gameObject.SetActive(players.Contains(i));
                 if (!players.Contains(i)) continue;
-                Place(cars[i], maps.Current.spawnPoints[place]);
+                Place(cars[i], places[place]);
                 cars[i].GetComponent<CarPose>().DropIn(0.12f * place);
                 shields[i].Clear();
                 place++;
@@ -56,12 +59,14 @@ namespace Trunkd
             }
         }
 
-        Transform FarthestFromOthers(int player)
+        StartPlace FarthestFromOthers(int player)
         {
-            Transform best = null;
+            StartPlace best = default;
             float most = -1f;
-            foreach (Transform point in maps.Current.spawnPoints)
+            foreach (StartPlace place in maps.Current.startPlaces)
             {
+                StartPlace point = place;
+                point.position *= maps.Current.Size;
                 float nearest = float.PositiveInfinity;
                 for (int i = 0; i < cars.Length; i++)
                     if (i != player && cars[i].IsDriving) nearest = Mathf.Min(nearest, (point.position - cars[i].transform.position).sqrMagnitude);
@@ -72,6 +77,6 @@ namespace Trunkd
             return best;
         }
 
-        static void Place(CarController car, Transform point) => car.ResetTo(point.position, point.rotation);
+        static void Place(CarController car, StartPlace point) => car.ResetTo(point.position, Quaternion.Euler(0f, point.heading, 0f));
     }
 }

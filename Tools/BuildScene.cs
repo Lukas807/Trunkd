@@ -36,7 +36,12 @@ public static class BuildScene
 
         ApplyProjectSettings();
         BuildMaterials();
-        foreach (string model in new[] { "Car", "CarHull", "Drivers", "Fans", "Arena", "Effects", "Kitchen", "Bath", "Sandbox", "Desk", "Boost" }) SetUpModel(model);
+        foreach (string model in new[] { "Car", "CarHull", "Drivers", "Fans", "Arena", "Effects", "Kitchen", "Bath", "Sandbox", "Desk", "Boost" }) SetUpModel(ModelPath(model));
+        foreach (string pack in new[] { "Billardtisch", "Plattenspieler", "Flipper", "Pizza", "Modelleisenbahn" })
+        {
+            SetUpModel($"{Root}/MapPack/{pack}.fbx");
+            BuildPackMaterials(pack);
+        }
         // Die Nase zeigt nach +z. Stimmt das nicht, sind die Achsen vertauscht.
         CheckExtent("Drivers", "Bull_Head", new Vector3(-0.94f, 0.05f, -0.49f), new Vector3(0.94f, 1.34f, 0.76f), 0.15f);
         CheckExtent("Arena", "Block", new Vector3(-0.8f, 0f, -0.8f), new Vector3(0.8f, 1.6f, 0.8f), 0.15f);
@@ -252,12 +257,12 @@ public static class BuildScene
 
     static string ModelPath(string file) => $"{Root}/Models/{file}.fbx";
 
-    static void SetUpModel(string file)
+    static void SetUpModel(string path)
     {
-        var importer = (ModelImporter)AssetImporter.GetAtPath(ModelPath(file));
+        var importer = (ModelImporter)AssetImporter.GetAtPath(path);
         var settings = new SerializedObject(importer);
         SerializedProperty bakeHull = settings.FindProperty("m_PreBakeConvexCollisionMesh") ?? settings.FindProperty("preBakeConvexCollisionMesh");
-        bool needsHull = file == "CarHull";   // Kollisionsform des Autos
+        bool needsHull = path == ModelPath("CarHull");   // Kollisionsform des Autos
         if (!importer.bakeAxisConversion && !importer.importAnimation && bakeHull.boolValue == needsHull && importer.isReadable) return;
         bakeHull.boolValue = needsHull;
         settings.ApplyModifiedPropertiesWithoutUndo();
@@ -591,10 +596,9 @@ public static class BuildScene
         var rules = LoadOrCreate<MatchRules>("MatchRules");
         BuildLight(out Light sun, out Light fill);
         ArenaMap[] fields = BuildMaps();
-        Transform[] spawns = fields[0].spawnPoints;
 
         var placed = new GameObject[PlayerSet.Max];
-        for (int player = 0; player < placed.Length; player++) placed[player] = PlaceCar(carPrefab, player, spawns[player]);
+        for (int player = 0; player < placed.Length; player++) placed[player] = PlaceCar(carPrefab, player, new Vector3(player * 5f - 7.5f, 0.1f, 0f));
         var cars = System.Array.ConvertAll(placed, car => (Object)car.GetComponent<CarController>());
 
         var systems = new GameObject("Systems");
@@ -1152,14 +1156,15 @@ public static class BuildScene
 
     static ArenaMap[] BuildMaps()
     {
-        var all = new[] { BuildPlayroom(), BuildKitchen(), BuildBath(), BuildSandbox(), BuildDesk() };
+        var all = new[] { BuildPlayroom(), BuildKitchen(), BuildBath(), BuildSandbox(), BuildDesk(), BuildPool(), BuildTurntable(), BuildPinball(), BuildPizza(), BuildTrain() };
+        FindStartPlaces(all);
         // Im Editor ist wie im Spiel nur das erste zu sehen.
         for (int i = 1; i < all.Length; i++) all[i].gameObject.SetActive(false);
         return all;
     }
 
-    /// Leeres Spielfeld mit unsichtbarer Bande und Startplätzen. Alles unter "Items" rückt beim Schrumpfen nach innen.
-    static ArenaMap NewMap(string name, string title, string tagline, ArenaOutline outline, out Transform items, params Vector3[] starts)
+    /// Leeres Spielfeld mit unsichtbarer Bande. Alles unter "Items" rückt beim Schrumpfen nach innen.
+    static ArenaMap NewMap(string name, string title, string tagline, ArenaOutline outline, out Transform items)
     {
         var map = new GameObject(name).AddComponent<ArenaMap>();
         map.title = title;
@@ -1167,15 +1172,7 @@ public static class BuildScene
         map.outline = new ArenaOutline(outline.halfSize.x * Roomy, outline.halfSize.y * Roomy, outline.corner * Roomy);
         Transform field = Child(map.transform, "Field", Vector3.zero);
         map.wall = BuildBarrier(field, map);
-
-        Transform spawns = Child(map.transform, "SpawnPoints", Vector3.zero);
-        map.spawnPoints = new Transform[starts.Length];
-        for (int i = 0; i < starts.Length; i++)
-        {
-            map.spawnPoints[i] = Child(spawns, "Spawn " + (i + 1), Spread(starts[i]) + Vector3.up * 0.1f);
-            map.spawnPoints[i].rotation = Quaternion.LookRotation(-starts[i]);
-        }
-        map.scaled = new[] { field, spawns };
+        map.scaled = new[] { field };
         items = Child(map.transform, "Items", Vector3.zero);
         items.gameObject.layer = GroundLayer;
         return map;
@@ -1204,17 +1201,26 @@ public static class BuildScene
     }
 
     /// Unsichtbare Wand aus Quadern entlang des Umrisses.
-    static ArenaWall BuildBarrier(Transform field, ArenaMap map)
+    /// Ohne eigene Zäune folgt sie dem Umriss. Zäune laufen im Uhrzeigersinn um das Feld und dürfen Lücken haben.
+    static ArenaWall BuildBarrier(Transform field, ArenaMap map, params Vector3[][] fences)
     {
         Transform barrier = Child(field, "Barrier", Vector3.zero);
         var body = barrier.gameObject.AddComponent<Rigidbody>();
         body.isKinematic = true;
         body.useGravity = false;
         PhysicsMaterial slippery = LoadOrCreateSlippery();
-        List<Vector3> points = OutlinePoints(map.outline);
-        for (int i = 0; i < points.Count; i++)
+        if (fences.Length == 0)
         {
-            Vector3 from = points[i], along = points[(i + 1) % points.Count] - from;
+            List<Vector3> ring = OutlinePoints(map.outline);
+            ring.Add(ring[0]);
+            fences = new[] { ring.ToArray() };
+        }
+        var sides = new List<(Vector3 from, Vector3 to)>();
+        foreach (Vector3[] fence in fences)
+            for (int i = 0; i + 1 < fence.Length; i++) sides.Add((fence[i], fence[i + 1]));
+        for (int i = 0; i < sides.Count; i++)
+        {
+            Vector3 from = sides[i].from, along = sides[i].to - from;
             Transform part = Child(barrier, "Wall " + (i + 1), from + along / 2f);
             // Der Umriss läuft im Uhrzeigersinn, außen ist also links.
             part.localRotation = Quaternion.LookRotation(Vector3.Cross(along, Vector3.up));
@@ -1464,8 +1470,7 @@ public static class BuildScene
 
     static ArenaMap BuildPlayroom()
     {
-        ArenaMap map = NewMap("Playroom", "Spielzimmer", "Drei Ringtürme, viel Teppich, keine Ausreden.", new ArenaOutline(ArenaRadius, ArenaRadius, ArenaRadius), out Transform items,
-            new Vector3(-10.5f, 0f, 0f), new Vector3(10.5f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(4.5f, 0f, 10.5f), new Vector3(-7.5f, 0f, 8f), new Vector3(7.5f, 0f, 8f));
+        ArenaMap map = NewMap("Playroom", "Spielzimmer", "Drei Ringtürme, viel Teppich, keine Ausreden.", new ArenaOutline(ArenaRadius, ArenaRadius, ArenaRadius), out Transform items);
         map.look = NewLook("Smoke", Palette.SkidOnRug);
         Spread(Model("Arena", "Rug", FlatGround(map), new Vector3(0f, -RugPile, 0f)));
         for (int i = 0; i < 3; i++)
@@ -1486,9 +1491,10 @@ public static class BuildScene
 
     static ArenaMap BuildKitchen()
     {
-        ArenaMap map = NewMap("Kitchen Table", "Küchentisch", "Runter vom Tisch, raus aus der Runde.", new ArenaOutline(21f, 15f, 7f), out Transform items,
-            new Vector3(-15f, 0f, -1.5f), new Vector3(15f, 0f, -1.5f), new Vector3(0f, 0f, -11f), new Vector3(2.8f, 0f, 12.2f));
+        ArenaMap map = NewMap("Kitchen Table", "Küchentisch", "Runter vom Tisch, raus aus der Runde.", new ArenaOutline(21f, 15f, 7f), out Transform items);
         map.openEdge = true;
+        map.fallDepth = 2.5f;
+        map.fallText = "ist vom Tisch gefallen";
         map.shrinksObstacles = true;
         map.look = NewLook("Smoke", Palette.SkidOnRug);
         map.look.sunAngles = new Vector2(50f, -35f);
@@ -1536,8 +1542,7 @@ public static class BuildScene
 
     static ArenaMap BuildBath()
     {
-        ArenaMap map = NewMap("Bathtub", "Badewanne", "Nass ist glatt. Und der Abfluss zieht.", new ArenaOutline(21f, 14f, 14f), out Transform items,
-            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(0f, 0f, -10.5f), new Vector3(2.3f, 0f, 9.6f));
+        ArenaMap map = NewMap("Bathtub", "Badewanne", "Nass ist glatt. Und der Abfluss zieht.", new ArenaOutline(21f, 14f, 14f), out Transform items);
         map.shrinksObstacles = true;
         map.look = NewLook("WaterDust", Palette.SkidOnWater);
         map.look.sunColor = Palette.BathSun;
@@ -1577,11 +1582,7 @@ public static class BuildScene
 
     static ArenaMap BuildSandbox()
     {
-        ArenaMap map = NewMap("Sandbox", "Sandkasten", "Tiefer Sand bremst. Bleib in den Spuren.", new ArenaOutline(21f, 14.5f, 1.5f), out Transform items,
-            new Vector3(-13.2f, 0f, 0f), new Vector3(13.2f, 0f, 0f), new Vector3(0f, 0f, -11.5f), new Vector3(0f, 0f, 11.5f));
-        // Alle starten in der festen Spur und fahren im Uhrzeigersinn um die Burg.
-        var turns = new[] { 0f, 180f, -90f, 90f };
-        for (int i = 0; i < turns.Length; i++) map.spawnPoints[i].rotation = Quaternion.Euler(0f, turns[i], 0f);
+        ArenaMap map = NewMap("Sandbox", "Sandkasten", "Tiefer Sand bremst. Bleib in den Spuren.", new ArenaOutline(21f, 14.5f, 1.5f), out Transform items);
         map.shrinksObstacles = true;
         map.look = NewLook("SandDust", Palette.SkidOnSand, "Sand");
         map.look.alwaysLeavesTracks = true;
@@ -1637,10 +1638,7 @@ public static class BuildScene
 
     static ArenaMap BuildDesk()
     {
-        ArenaMap map = NewMap("Night Shift", "Nachtschicht", "Deine Lampen verraten dich.", new ArenaOutline(20f, 14f, 4f), out Transform items,
-            new Vector3(-14f, 0f, 0f), new Vector3(14f, 0f, 0f), new Vector3(-3.7f, 0f, -10.4f), new Vector3(-3.7f, 0f, 10.4f));
-        // Von unten links an der Rampe vorbei.
-        map.spawnPoints[2].rotation = Quaternion.Euler(0f, -27f, 0f);
+        ArenaMap map = NewMap("Night Shift", "Nachtschicht", "Deine Lampen verraten dich.", new ArenaOutline(20f, 14f, 4f), out Transform items);
         map.shrinksObstacles = true;
         map.look = NewLook("NightDust", Palette.SkidOnMat);
         map.look.headlights = true;
@@ -1676,7 +1674,6 @@ public static class BuildScene
 
         BuildMood(map, "NightLook");
 
-        // Die Rampe zeigt von beiden Startplätzen aus quer, damit niemand im Vorteil ist.
         Transform ramp = Item(items, "Ramp", new Vector3(0f, 0f, -5.4f));
         AddHull(ramp.gameObject, ModelMesh("Desk", "Ruler_Ramp"));
         Model("Desk", "Ruler", ramp, Vector3.zero);
@@ -1698,6 +1695,528 @@ public static class BuildScene
         });
         return Finish(map, items);
     }
+
+    // ---------- Karten aus Assets/Trunkd/MapPack ----------
+
+    /// Fertig modellierte Karte. Ihre Maße stehen unten so wie in der Modelldatei, At und Size rechnen sie ins Spiel um.
+    sealed class Pack
+    {
+        public string file;
+        /// Wird im Spiel zu 0, 0, 0. Die Höhe ist die der Fahrbahn, damit überall auf Höhe 0 gefahren wird.
+        public Vector3 middle;
+        public float scale;
+        public ArenaMap map;
+
+        public Vector3 At(float x, float y, float z) => (new Vector3(x, y, z) - middle) * scale;
+        /// Auf der Fahrbahn.
+        public Vector3 At(float x, float z) => At(x, middle.y, z);
+        /// Wie At, aber für Helfer, die selbst noch einmal mit Roomy vergrößern.
+        public Vector3 Plan(float x, float z) => At(x, z) / Roomy;
+        public Mesh Shape(string part) => Source(part).GetComponent<MeshFilter>().sharedMesh;
+        public Transform Source(string part) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Root}/MapPack/{file}.fbx").transform.Find(part);
+    }
+
+    static void BuildPackMaterials(string file)
+    {
+        foreach (string path in System.IO.Directory.GetFiles($"{Root}/MapPack", file + "_*"))
+        {
+            if (path.EndsWith(".meta") || path.EndsWith(".asset")) continue;
+            string asset = path.Replace('\\', '/'), kind = System.IO.Path.GetFileNameWithoutExtension(asset).Substring(file.Length + 1);
+            bool palette = kind == "Farben" || kind == "MetallGlanz" || kind == "Leuchten";
+            var importer = (TextureImporter)AssetImporter.GetAtPath(asset);
+            if (importer.anisoLevel != 8)
+            {
+                importer.sRGBTexture = kind != "MetallGlanz";
+                importer.mipmapEnabled = !palette;
+                importer.wrapMode = palette ? TextureWrapMode.Clamp : TextureWrapMode.Repeat;
+                if (palette) importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.anisoLevel = 8;
+                importer.SaveAndReimport();
+            }
+            if (kind == "MetallGlanz" || kind == "Leuchten") continue;
+
+            string name = palette ? "M_" + file : $"M_{file}_{kind}";
+            Mat(name, Color.white, palette ? 1f : kind.StartsWith("Koernig") ? 0.05f : 0.3f);
+            Material material = Materials[name];
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(asset));
+            if (!palette) continue;
+            material.SetTexture("_MetallicGlossMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/MapPack/{file}_MetallGlanz.png"));
+            material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            material.SetTexture("_EmissionMap", AssetDatabase.LoadAssetAtPath<Texture2D>($"{Root}/MapPack/{file}_Leuchten.png"));
+            material.SetColor("_EmissionColor", Color.white);
+            material.EnableKeyword("_EMISSION");
+            material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeDirectEmission;
+        }
+    }
+
+    /// Teil einer Karte an seinem Platz. Das Aussehen steckt in "Look" und ist vergrößert, das Teil selbst nicht.
+    static Transform Part(Pack pack, string name, bool aroundMiddle = false, bool ground = false)
+    {
+        Transform source = pack.Source(name);
+        Vector3 place = pack.At(source.localPosition.x, source.localPosition.y, source.localPosition.z);
+        Transform part = Child(pack.map.transform, name, aroundMiddle ? Vector3.zero : place);
+        part.gameObject.layer = ground ? GroundLayer : 0;
+        part.localRotation = aroundMiddle ? Quaternion.identity : source.localRotation;
+        Transform look = Child(part, "Look", aroundMiddle ? place : Vector3.zero);
+        look.localScale = Vector3.one * pack.scale;
+        look.gameObject.AddComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
+        look.gameObject.AddComponent<MeshRenderer>().sharedMaterials =
+            System.Array.ConvertAll(source.GetComponent<MeshRenderer>().sharedMaterials, m => Materials[m.name]);
+        return part;
+    }
+
+    /// Kollision genau wie das Modell, nur für Teile, die sich nie bewegen.
+    static Transform Solid(Transform part)
+    {
+        Transform look = part.Find("Look");
+        var collider = look.gameObject.AddComponent<MeshCollider>();
+        collider.sharedMesh = look.GetComponent<MeshFilter>().sharedMesh;
+        collider.sharedMaterial = LoadOrCreateSlippery();
+        return part;
+    }
+
+    /// Wird von einer MapMachine bewegt und schiebt dabei alles weg.
+    static Rigidbody Driven(Transform part)
+    {
+        var body = part.gameObject.AddComponent<Rigidbody>();
+        body.isKinematic = true;
+        body.useGravity = false;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        return body;
+    }
+
+    static Bumper Bouncy(Transform part, float launch, Sfx sound, float pop)
+    {
+        var bumper = part.gameObject.AddComponent<Bumper>();
+        Set(bumper, "visual", part.Find("Look"));
+        SetFloat(bumper, "launchSpeed", launch);
+        SetFloat(bumper, "popScale", pop);
+        SetInt(bumper, "sound", (int)sound);
+        return bumper;
+    }
+
+    static RollingBall Ball(Pack pack, string name, float radius, float mass, float damping, float returnsAfter)
+    {
+        Transform part = Part(pack, name);
+        var shape = part.gameObject.AddComponent<SphereCollider>();
+        shape.radius = radius * pack.scale;
+        const string path = Root + "/Settings/Ball.physicMaterial";
+        var lively = AssetDatabase.LoadAssetAtPath<PhysicsMaterial>(path);
+        if (lively == null)
+            AssetDatabase.CreateAsset(lively = new PhysicsMaterial("Ball") { dynamicFriction = 0.3f, staticFriction = 0.3f, bounciness = 0.75f, bounceCombine = PhysicsMaterialCombine.Maximum }, path);
+        shape.sharedMaterial = lively;
+        var body = part.gameObject.AddComponent<Rigidbody>();
+        body.mass = mass;
+        body.linearDamping = body.angularDamping = damping;
+        body.interpolation = RigidbodyInterpolation.Interpolate;
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        var ball = part.gameObject.AddComponent<RollingBall>();
+        Set(ball, "look", part.Find("Look").GetComponent<MeshRenderer>());
+        SetFloat(ball, "returnsAfter", returnsAfter);
+        return ball;
+    }
+
+    /// Neue Karte aus dem Paket. outline in Metern der Modelldatei, rund um middle.
+    static ArenaMap NewPackMap(string name, string title, string tagline, string file, float scale, Vector3 middle, ArenaOutline outline, out Pack pack, out Transform items)
+    {
+        float plan = scale / Roomy;
+        ArenaMap map = NewMap(name, title, tagline, new ArenaOutline(outline.halfSize.x * plan, outline.halfSize.y * plan, outline.corner * plan), out items);
+        pack = new Pack { file = file, scale = scale, middle = middle, map = map };
+        map.fixedSize = true;
+        map.look = NewLook("Smoke", Palette.SkidOnRug);
+        return map;
+    }
+
+    /// Ersetzt die Bande am Umriss durch Zäune mit Lücken.
+    static void Refence(ArenaMap map, params Vector3[][] fences)
+    {
+        Transform field = map.wall.transform.parent;
+        Object.DestroyImmediate(map.wall.gameObject);
+        map.wall = BuildBarrier(field, map, fences);
+    }
+
+    static T Machine<T>(ArenaMap map) where T : MapMachine
+    {
+        var machine = map.gameObject.AddComponent<T>();
+        Set(machine, "rules", LoadOrCreate<MatchRules>("MatchRules"));
+        map.machine = machine;
+        return machine;
+    }
+
+    /// Dieses Teil federt Autos zurück wie die Bande.
+    static void Springy(ArenaMap map, Transform part) => Set(part.gameObject.AddComponent<SpringyEdge>(), "wall", map.wall);
+
+    static ArenaMap FinishPack(ArenaMap map, Transform items)
+    {
+        Finish(map, items);
+        map.moved = new Transform[0];
+        map.bumpers = map.GetComponentsInChildren<Bumper>();
+        map.balls = map.GetComponentsInChildren<RollingBall>();
+        return map;
+    }
+
+    /// Fester Boden weit unter dem Feld, auf dem Gefallene liegen bleiben.
+    static void Landing(ArenaMap map, float height)
+    {
+        Transform floor = Child(map.transform, "Landing", new Vector3(0f, height - 1f, 0f));
+        floor.gameObject.layer = GroundLayer;
+        floor.gameObject.AddComponent<BoxCollider>().size = new Vector3(240f, 2f, 240f);
+    }
+
+    static ArenaMap BuildPool()
+    {
+        ArenaMap map = NewPackMap("Pool Table", "Billardtisch", "Sechs Löcher, neun Kugeln, ein Problem.", "Billardtisch", 1.7f, Vector3.zero,
+            new ArenaOutline(13.5f, 9.4f, 0.5f), out Pack pack, out Transform items);
+        map.fallDepth = 2.5f;
+        map.fallText = "ist im Loch versenkt";
+        map.alarm = "DIE LÖCHER ZIEHEN!";
+        Transform table = Solid(Part(pack, "Arena", ground: true));
+        Solid(Part(pack, "Kreide"));
+        Part(pack, "Queue");
+
+        const float x = 13.45f, z = 9.35f, corner = 11.4f, side = 6.4f, center = 2.35f, outX = 15.4f, outZ = 11.1f;
+        var pockets = new List<Vector3>();
+        for (int i = 1; i <= 6; i++)
+        {
+            Part(pack, "Loch_" + i);
+            Vector3 place = pack.Source("Loch_" + i).localPosition;
+            pockets.Add(pack.At(place.x, place.z));
+        }
+        // Vor den Banden, mit Lücken an den Löchern. Dahinter ein zweiter Zaun, damit niemand über ein Loch hinwegfliegt.
+        Refence(map,
+            new[] { pack.At(-corner, z), pack.At(-center, z) }, new[] { pack.At(center, z), pack.At(corner, z) },
+            new[] { pack.At(x, side), pack.At(x, -side) },
+            new[] { pack.At(corner, -z), pack.At(center, -z) }, new[] { pack.At(-center, -z), pack.At(-corner, -z) },
+            new[] { pack.At(-x, -side), pack.At(-x, side) },
+            new[] { pack.At(-outX, outZ), pack.At(outX, outZ), pack.At(outX, -outZ), pack.At(-outX, -outZ), pack.At(-outX, outZ) });
+        Springy(map, table.Find("Look"));
+        SetArray(Machine<PoolPockets>(map), "pockets", pockets.ToArray());
+        for (int i = 1; i <= 9; i++) Ball(pack, "Kugel_0" + i, 0.8f, 3.3f, 0.35f, 0f);
+        BuildKeys(items, pack.Plan(0f, -4.6f), pack.Plan(-10.6f, -0.6f), pack.Plan(0f, 4.4f), pack.Plan(11.2f, 0f));
+        return FinishPack(map, items);
+    }
+
+    static ArenaMap BuildTurntable()
+    {
+        const float scale = 1.8f, radius = 10.5f, top = 0.62f;
+        ArenaMap map = NewPackMap("Turntable", "Plattenspieler", "Der Boden dreht sich. Und dann kommt der Arm.", "Plattenspieler", scale, new Vector3(-2.6f, top, -0.1f),
+            new ArenaOutline(radius, radius, radius), out Pack pack, out Transform items);
+        map.openEdge = true;
+        map.fallDepth = 0.7f;
+        map.fallText = "ist von der Platte geflogen";
+        map.alarm = "VOLLE DREHZAHL!";
+        Solid(Part(pack, "Arena", ground: true));
+        Part(pack, "Schieberegler");
+
+        Transform platter = Part(pack, "Schallplatte", ground: true);
+        var disc = new List<Vector3>();
+        for (int i = 0; i < 48; i++) disc.Add(Quaternion.Euler(0f, 7.5f * i, 0f) * Vector3.forward * (radius * scale));
+        // Das Teil sitzt etwas unter der Oberfläche.
+        float surface = (top - pack.Source("Schallplatte").localPosition.y) * scale;
+        AddHull(platter.gameObject, Prism("Platter_Hull", disc, surface - top * scale, surface));
+        Transform spindle = Child(map.transform, "Spindle", Vector3.zero);
+        AddHull(spindle.gameObject, Cylinder(1.1f, 2.2f));
+        Child(spindle, "Look", Vector3.zero);
+        Bouncy(spindle, 8f, Sfx.Boing, 0f);
+
+        Transform arm = Part(pack, "Tonarm");
+        float height = arm.localPosition.y;
+        Transform bar = Child(arm, "Bar", Vector3.zero);
+        bar.localRotation = Quaternion.LookRotation(new Vector3(-9f, 0f, -12.2f));
+        Box(bar.gameObject, LoadOrCreateSlippery(), new Vector3(0f, 1.5f - height, 9.2f * scale), new Vector3(1.1f, 2.8f, 13.4f * scale));
+        Box(bar.gameObject, LoadOrCreateSlippery(), new Vector3(0f, 1.5f - height, 14.6f * scale), new Vector3(1.6f * scale, 2.8f, 3f * scale));
+
+        var machine = Machine<Turntable>(map);
+        Set(machine, "platter", Driven(platter));
+        Set(machine, "arm", Driven(arm));
+        SetFloat(machine, "radius", radius * scale);
+        Bouncy(arm, 9f, Sfx.Boing, 0f);
+        BuildKeys(items, pack.Plan(-9.2f, 4.1f), pack.Plan(-0.8f, -7.5f), pack.Plan(4.2f, 3.2f));
+        return FinishPack(map, items);
+    }
+
+    static ArenaMap BuildPinball()
+    {
+        ArenaMap map = NewPackMap("Pinball", "Flipper", "Alles schießt zurück. Unten geht es raus.", "Flipper", 1.7f, new Vector3(-0.5f, 0f, -0.3f),
+            new ArenaOutline(12.2f, 9.8f, 6f), out Pack pack, out Transform items);
+        map.fallDepth = 1.1f;
+        map.fallText = "ist durchgerutscht";
+        map.alarm = "DAS FELD KIPPT!";
+        Transform table = Solid(Part(pack, "Arena", ground: true));
+        Part(pack, "Katapult");
+        for (int i = 1; i <= 4; i++) Part(pack, "Ziel_" + i);
+        for (int i = 1; i <= 3; i++)
+        {
+            Transform bumper = Part(pack, "Bumper_" + i);
+            AddHull(bumper.gameObject, Cylinder(1.95f * pack.scale, 2.2f * pack.scale));
+            Bouncy(bumper, 14f, Sfx.Ding, 0.12f);
+        }
+
+        // Linker und rechter Rand, der hintere Bogen, und eine Lücke zwischen den Fingern.
+        const float gap = 5.05f, front = -9.75f, left = -12.65f, right = 11.55f, shoulder = 4.9f;
+        var fence = new List<Vector3> { pack.At(-gap, front), pack.At(left, front), pack.At(left, shoulder) };
+        for (int i = 1; i < 12; i++)
+        {
+            float angle = Mathf.PI * (1f - i / 12f);
+            fence.Add(pack.At(11.6f * Mathf.Cos(angle), shoulder + 4.1f * Mathf.Sin(angle)));
+        }
+        fence.AddRange(new[] { pack.At(right, shoulder), pack.At(right, front), pack.At(gap, front) });
+        Refence(map, fence.ToArray(),
+            new[] { pack.At(gap, front), pack.At(gap, front - 6f) }, new[] { pack.At(-gap, front - 6f), pack.At(-gap, front) });
+
+        Springy(map, table.Find("Look"));
+        var machine = Machine<PinballTable>(map);
+        foreach (string side in new[] { "L", "R" })
+        {
+            float s = side == "L" ? 1f : -1f;
+            Transform sling = Part(pack, "Schleuder_" + side);
+            var corners = new[] { new Vector2(-2.7f, 3f), new Vector2(-2f, 3f), new Vector2(2.3f, -2.6f), new Vector2(1.6f, -3.3f), new Vector2(0.6f, -3.3f), new Vector2(-2.7f, -1.9f) };
+            var hull = new List<Vector3>();
+            foreach (Vector2 corner in corners) hull.Add(new Vector3(corner.x * s, 0f, corner.y) * pack.scale);
+            if (s < 0f) hull.Reverse();
+            AddHull(sling.gameObject, Prism("Sling_" + side, hull, 0f, 1.5f * pack.scale));
+            Bouncy(sling, 12f, Sfx.Ding, 0.05f);
+
+            Transform finger = Part(pack, "Flipperfinger_" + side);
+            Transform blade = Child(finger, "Blade", Vector3.zero);
+            blade.localRotation = Quaternion.LookRotation(new Vector3(3.4f * s, 0f, -0.75f));
+            Box(blade.gameObject, LoadOrCreateSlippery(), new Vector3(0f, 0.1f, 1.55f * pack.scale), new Vector3(1.25f * pack.scale, 1.9f, 4.3f * pack.scale));
+            Set(machine, side == "L" ? "leftFinger" : "rightFinger", Driven(finger));
+            Bouncy(finger, 16f, Sfx.Boing, 0f);
+        }
+        RollingBall ball = Ball(pack, "Stahlkugel", 0.85f, 5f, 0.1f, 3f);
+        Set(machine, "ball", ball.GetComponent<Rigidbody>());
+        BuildKeys(items, pack.Plan(-9.2f, 1.4f), pack.Plan(8.9f, 1.2f), pack.Plan(0f, 6.6f));
+        return FinishPack(map, items);
+    }
+
+    static ArenaMap BuildPizza()
+    {
+        const float scale = 1.6f, crustFrom = 10.55f, rim = 11.9f, top = 0.5f;
+        ArenaMap map = NewPackMap("Pizza", "Pizza", "Alle zwölf Sekunden isst jemand mit.", "Pizza", scale, new Vector3(0f, top, 0.2f),
+            new ArenaOutline(crustFrom, crustFrom, crustFrom), out Pack pack, out Transform items);
+        map.openEdge = true;
+        map.fallDepth = 0.65f;
+        map.fallText = "hat kein Stück mehr abbekommen";
+        map.alarm = "GLEICH IST SIE ALLE!";
+        Part(pack, "Arena");
+        Part(pack, "Brett");
+        Part(pack, "Pizzaroller");
+        Transform board = Child(map.transform, "Board", Vector3.up * ((-0.15f - top) * scale));
+        board.gameObject.layer = GroundLayer;
+        AddHull(board.gameObject, Prism("Board_Hull", OutlinePoints(new ArenaOutline(14.4f * scale, 14.4f * scale, 14.4f * scale)), -1f, 0f));
+        Landing(map, (-1.1f - top) * scale);
+
+        var slices = new Object[8];
+        var headings = new float[8];
+        for (int i = 0; i < 8; i++)
+        {
+            // Im Modell zählen die Winkel gegen den Uhrzeigersinn ab rechts, die Schnitte liegen bei 7, 52, 97 Grad ...
+            float middle = 90f - (29.5f + 45f * i);
+            Vector3 On(float angle, float radius) => Quaternion.Euler(0f, middle + angle, 0f) * Vector3.forward * (radius * scale);
+            Transform slice = Part(pack, "Stueck_" + (i + 1), true, true);
+            AddHull(slice.gameObject, Prism("Slice_" + (i + 1), new List<Vector3> { On(-22.5f, 0.05f), On(-22.5f, 12f), On(-7.5f, 12f), On(7.5f, 12f), On(22.5f, 12f), On(22.5f, 0.05f) }, -0.85f * scale, 0f));
+            for (int k = 0; k < 3; k++)
+            {
+                float from = -22.5f + 15f * k, to = from + 15f;
+                AddHull(slice.gameObject, Prism($"Crust_{i + 1}_{k}", new List<Vector3> { On(from, crustFrom), On(from, rim), On(to, rim), On(to, crustFrom) }, 0f, 0.6f * scale));
+            }
+            foreach (MeshCollider part in slice.GetComponents<MeshCollider>()) part.sharedMaterial = LoadOrCreateSlippery();
+            Springy(map, slice);
+            slices[i] = Driven(slice);
+            headings[i] = middle;
+        }
+        var machine = Machine<PizzaTable>(map);
+        Set(machine, "slices", slices);
+        SetArray(machine, "headings", headings);
+        Set(machine, "server", Part(pack, "Pizzaheber", true));
+        SetFloat(machine, "serverHeading", headings[7]);
+        BuildKeys(items, pack.Plan(-5.2f, 2.6f), pack.Plan(4.4f, 6.2f), pack.Plan(1f, -6.4f));
+        return FinishPack(map, items);
+    }
+
+    static ArenaMap BuildTrain()
+    {
+        const float scale = 1.65f, flat = 0.4f;
+        ArenaMap map = NewPackMap("Model Railway", "Modelleisenbahn", "Der Zug bremst für niemanden.", "Modelleisenbahn", scale, Vector3.zero,
+            new ArenaOutline(15.4f, 10.4f, 2.6f), out Pack pack, out Transform items);
+        map.openEdge = true;
+        map.fallDepth = 1.2f;
+        map.fallText = "ist von der Platte gefallen";
+        map.alarm = "VOLLDAMPF!";
+        // Schienen flacher als im Modell und ohne Kollision, sonst bliebe man daran hängen.
+        Transform arena = Part(pack, "Arena");
+        MeshFilter look = arena.GetComponentInChildren<MeshFilter>();
+        look.sharedMesh = Flattened("Modelleisenbahn_Flach", look.sharedMesh, flat);
+        Transform board = Child(map.transform, "Board", Vector3.zero);
+        board.gameObject.layer = GroundLayer;
+        AddHull(board.gameObject, Prism("Railway_Hull", OutlinePoints(map.outline), -1.4f * scale, 0f));
+        Landing(map, -1.4f * scale);
+
+        Solid(Part(pack, "Tunnelberg"));
+        foreach ((string part, Vector3 size) in new[] { ("Bahnhof", new Vector3(5.6f, 3f, 3.2f)), ("Haus_1", new Vector3(3.5f, 3f, 3.5f)), ("Haus_2", new Vector3(3.8f, 3f, 3.8f)) })
+        {
+            Transform house = Part(pack, part);
+            Box(house.gameObject, null, Vector3.up * (size.y / 2f * scale), size * scale);
+            Bouncy(house, 8f, Sfx.Thud, 0.04f);
+        }
+        for (int i = 1; i <= 11; i++)
+        {
+            Transform tree = Part(pack, $"Baum_{i:00}");
+            AddHull(tree.gameObject, Cylinder(0.65f * scale, 2f * scale));
+            Bouncy(tree, 7f, Sfx.Boing, 0.15f);
+        }
+
+        var train = new List<Object>();
+        foreach ((string part, float width, float back, float front, float tall) in new[] { ("Lok", 2.1f, -2.25f, 2.67f, 3f), ("Wagen_1", 1.9f, -1.9f, 1.9f, 2f), ("Wagen_2", 1.9f, -1.9f, 1.9f, 2f) })
+        {
+            Transform wagon = Part(pack, part);
+            Box(wagon.gameObject, LoadOrCreateSlippery(), new Vector3(0f, tall / 2f * scale, (front + back) / 2f * scale), new Vector3(width, tall, front - back) * scale);
+            train.Add(Driven(wagon));
+            Bouncy(wagon, 13f, part == "Lok" ? Sfx.Crash : Sfx.Thud, 0.05f);
+        }
+        var machine = Machine<TrainLine>(map);
+        Set(machine, "train", train.ToArray());
+        SetArray(machine, "behind", 0f, 4.6f * scale, 8.8f * scale);
+        var so = new SerializedObject(machine);
+        so.FindProperty("middle").vector3Value = pack.At(0.6f, 0.42f * flat, -0.3f);
+        so.FindProperty("radii").vector2Value = new Vector2(10.6f, 6.5f) * scale;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        Transform[] gates = { GateArm(Part(pack, "Schranke_1")), GateArm(Part(pack, "Schranke_2")) };
+        Set(machine, "gates", gates);
+        SetArray(machine, "openAngles", System.Array.ConvertAll(gates, OpenAngle));
+        BuildKeys(items, pack.Plan(-1.6f, 1.6f), pack.Plan(5.4f, -2.2f), pack.Plan(14f, 1.8f), pack.Plan(-9f, -8.6f));
+        return FinishPack(map, items);
+    }
+
+    /// Löst den Arm einer Schranke vom Pfosten, damit er sich heben kann. Der Drehpunkt sitzt oben auf dem Pfosten.
+    static Transform GateArm(Transform gate)
+    {
+        const float post = 0.21f;
+        Transform look = gate.Find("Look");
+        var filter = look.GetComponent<MeshFilter>();
+        Mesh whole = filter.sharedMesh;
+        bool OnPost(Vector3 point) => Mathf.Abs(point.x) < post && Mathf.Abs(point.z) < post && point.y < 0.01f;
+
+        Transform arm = Child(gate, "Arm", Vector3.zero);
+        Transform armLook = Child(arm, "Look", Vector3.zero);
+        armLook.localScale = look.localScale;
+        armLook.gameObject.AddComponent<MeshFilter>().sharedMesh = Only(gate.name + "_Arm", whole, point => !OnPost(point));
+        armLook.gameObject.AddComponent<MeshRenderer>().sharedMaterials = look.GetComponent<MeshRenderer>().sharedMaterials;
+        filter.sharedMesh = Only(gate.name + "_Pfosten", whole, OnPost, true);
+        return arm;
+    }
+
+    static float OpenAngle(Transform arm) => arm.GetComponentInChildren<MeshFilter>().sharedMesh.bounds.center.z > 0f ? -72f : 72f;
+
+    /// Kopie eines Modells, die nur die passenden Dreiecke enthält.
+    static Mesh Only(string name, Mesh source, System.Predicate<Vector3> belongs, bool everyCorner = false)
+    {
+        string path = $"{Root}/MapPack/{name}.asset";
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (mesh != null) return mesh;
+        mesh = Object.Instantiate(source);
+        Vector3[] points = source.vertices;
+        for (int part = 0; part < source.subMeshCount; part++)
+        {
+            int[] corners = source.GetTriangles(part);
+            var kept = new List<int>();
+            for (int i = 0; i < corners.Length; i += 3)
+            {
+                int[] triangle = { corners[i], corners[i + 1], corners[i + 2] };
+                int fitting = System.Array.FindAll(triangle, corner => belongs(points[corner])).Length;
+                if (everyCorner ? fitting == 3 : fitting > 0) kept.AddRange(triangle);
+            }
+            mesh.SetTriangles(kept, part);
+        }
+        mesh.Optimize();
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, path);
+        return mesh;
+    }
+
+    /// Kopie eines Modells, bei der alles über Höhe 0 niedriger ist.
+    static Mesh Flattened(string name, Mesh source, float share)
+    {
+        string path = $"{Root}/MapPack/{name}.asset";
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+        if (mesh != null) return mesh;
+        mesh = Object.Instantiate(source);
+        mesh.vertices = System.Array.ConvertAll(source.vertices, point => new Vector3(point.x, point.y > 0f ? point.y * share : point.y, point.z));
+        mesh.RecalculateBounds();
+        AssetDatabase.CreateAsset(mesh, path);
+        return mesh;
+    }
+
+    // ---------- Startplätze ----------
+
+    /// Sucht auf jeder Karte alle Stellen, an denen ein Auto frei stehen und losfahren kann.
+    static void FindStartPlaces(ArenaMap[] maps)
+    {
+        foreach (ArenaMap map in maps)
+        {
+            foreach (ArenaMap other in maps) other.gameObject.SetActive(other == map);
+            Physics.SyncTransforms();
+            var found = new List<StartPlace>();
+            for (float x = -map.outline.halfSize.x; x <= map.outline.halfSize.x; x += 1.5f)
+                for (float z = -map.outline.halfSize.y; z <= map.outline.halfSize.y; z += 1.5f)
+                {
+                    var place = new Vector3(x, 0f, z);
+                    if (IsFree(map, place) && FindHeading(place, out float heading)) found.Add(new StartPlace { position = place + Vector3.up * 0.1f, heading = heading });
+                }
+            if (found.Count < 12) throw new System.InvalidOperationException($"{map.title}: nur {found.Count} Startplätze gefunden.");
+            map.startPlaces = found.ToArray();
+        }
+    }
+
+    static bool IsFree(ArenaMap map, Vector3 place)
+    {
+        const float room = 2.1f;
+        if (map.DistanceToEdge(place) > -3f) return false;
+        // Fester, ebener Boden rundherum, auch keine Löcher.
+        for (int i = 0; i < 9; i++)
+        {
+            Vector3 spot = place + (i == 0 ? Vector3.zero : Quaternion.Euler(0f, 45f * i, 0f) * Vector3.forward * room);
+            if (!Physics.Raycast(spot + Vector3.up * 8f, Vector3.down, out RaycastHit hit, 9f, ~0, QueryTriggerInteraction.Ignore) || Mathf.Abs(hit.point.y) > 0.12f) return false;
+        }
+        if (Physics.CheckCapsule(place + Vector3.up * 2.4f, place + Vector3.up * 3f, room, ~0, QueryTriggerInteraction.Ignore)) return false;
+        bool Near(Component thing, float distance) => thing != null && Vector3.Scale(thing.transform.position - place, new Vector3(1f, 0f, 1f)).magnitude < distance;
+        foreach (WindupKey key in map.keys) if (Near(key, 4f)) return false;
+        foreach (FoamPuff puff in map.foam) if (Near(puff, 4f)) return false;
+        foreach (GroundPatch patch in map.patches) if (patch.Contains(place)) return false;
+        if (Near(map.drain, 7.5f)) return false;
+        return map.machine switch
+        {
+            TrainLine line => line.DistanceToTrack(place) > 4f,
+            PinballTable => IsOnPinballField(place),
+            _ => true
+        };
+    }
+
+    /// Nicht gleich an der Rutsche nach draußen und nicht in den toten Ecken hinter dem Bogen. Zahlen wie in BuildPinball.
+    static bool IsOnPinballField(Vector3 place)
+    {
+        Vector3 p = place / 1.7f + new Vector3(-0.5f, 0f, -0.3f);
+        float overArc = new Vector2(p.x / 11.6f, Mathf.Max(0f, p.z - 4.9f) / 4.1f).magnitude;
+        return p.z > -5f && Mathf.Abs(p.x) < 10.3f && (p.z < 4.9f || overArc < 0.75f);
+    }
+
+    /// Am liebsten zur Mitte, sonst dahin, wo nach vorn genug Platz ist.
+    static bool FindHeading(Vector3 place, out float heading)
+    {
+        float inward = Mathf.Atan2(-place.x, -place.z) * Mathf.Rad2Deg;
+        foreach (float turn in new[] { 0f, 25f, -25f, 50f, -50f, 80f, -80f })
+        {
+            heading = inward + turn;
+            Vector3 ahead = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;
+            bool blocked = Physics.SphereCast(place + Vector3.up * 1.7f, 1.3f, ahead, out _, 6f, ~0, QueryTriggerInteraction.Ignore);
+            bool solid = Physics.Raycast(place + ahead * 6f + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 4f, 1 << GroundLayer) && Mathf.Abs(hit.point.y) < 0.3f;
+            if (!blocked && solid) return true;
+        }
+        heading = 0f;
+        return false;
+    }
+
 
     static readonly string[] BlockColors = { "ToyBlue", "ToyRed", "ToyYellow", "ToyGreen", "ToyPurple" };
 
@@ -1781,11 +2300,12 @@ public static class BuildScene
         return panel;
     }
 
-    static GameObject PlaceCar(GameObject prefab, int player, Transform spawn)
+    /// Den echten Startplatz bekommt das Auto erst beim Aufstellen, siehe CarRespawner.
+    static GameObject PlaceCar(GameObject prefab, int player, Vector3 place)
     {
         var car = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
         car.name = "Car Player " + (player + 1);
-        car.transform.SetPositionAndRotation(spawn.position, spawn.rotation);
+        car.transform.position = place;
         PaintCar(car, car.transform.Find("Visual/Scooter_Ring").gameObject, player);
         Set(car.GetComponent<CarVisual>(), "driver", SeatDriver(car.transform.Find("Visual/Body"), player));
         return car;

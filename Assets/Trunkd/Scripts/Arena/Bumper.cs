@@ -33,17 +33,21 @@ namespace Trunkd
 
         void OnCollisionEnter(Collision collision)
         {
-            if (collision.rigidbody == null || !collision.rigidbody.TryGetComponent(out CarController car)) return;
+            Rigidbody other = collision.rigidbody;
+            if (other == null) return;
+            var car = other.GetComponent<CarController>();
+            if (car == null && other.GetComponent<RollingBall>() == null) return;
 
             ContactPoint contact = collision.GetContact(0);
-            Vector3 fromMiddle = Vector3.ProjectOnPlane(car.Body.worldCenterOfMass - transform.position, Vector3.up).normalized;
+            Vector3 fromMiddle = Vector3.ProjectOnPlane(other.worldCenterOfMass - transform.position, Vector3.up).normalized;
             // Quer zur getroffenen Fläche wegschleudern. Wer obendrauf landet, rutscht von der Mitte weg.
             Vector3 away = Vector3.ProjectOnPlane(contact.normal, Vector3.up);
-            if (Vector3.Dot(away, car.Body.worldCenterOfMass - contact.point) < 0f) away = -away;
+            if (Vector3.Dot(away, other.worldCenterOfMass - contact.point) < 0f) away = -away;
             away = away.sqrMagnitude > 0.1f ? away.normalized : fromMiddle;
 
-            float alreadyLeaving = Mathf.Max(0f, Vector3.Dot(car.Body.linearVelocity, away));
-            car.Knock(away * Mathf.Max(0f, launchSpeed - alreadyLeaving) + Vector3.up * launchLift);
+            Vector3 push = away * Mathf.Max(0f, launchSpeed - Mathf.Max(0f, Vector3.Dot(other.linearVelocity, away)));
+            if (car != null) car.Knock(push + Vector3.up * launchLift);
+            else other.AddForce(push, ForceMode.VelocityChange);
             pop = 1f;
             Popped?.Invoke(this, contact.point);
         }

@@ -84,6 +84,10 @@ namespace Trunkd
         public ushort Scores;
         public bool Replay;
         public byte Map;
+        /// <summary>Losnummer der Runde für Startplätze und Karte.</summary>
+        public ushort Luck;
+        /// <summary>Uhr der beweglichen Kartenteile in Sekunden.</summary>
+        public float MapClock;
         /// <summary>Ein Bit je Schlüssel, gesetzt = liegt bereit.</summary>
         public byte Keys;
 
@@ -105,6 +109,8 @@ namespace Trunkd
             serializer.SerializeValue(ref Scores);
             serializer.SerializeValue(ref Replay);
             serializer.SerializeValue(ref Map);
+            serializer.SerializeValue(ref Luck);
+            serializer.SerializeValue(ref MapClock);
             serializer.SerializeValue(ref Keys);
         }
     }
@@ -132,6 +138,37 @@ namespace Trunkd
             serializer.SerializeValue(ref throttle);
             serializer.SerializeValue(ref steer);
             serializer.SerializeValue(ref boost);
+        }
+    }
+
+    /// <summary>Lage und Tempo einer Kugel auf dem Spielfeld, in Zentimetern.</summary>
+    public struct BallState : INetworkSerializable
+    {
+        short x, y, z, speedX, speedY, speedZ;
+        public bool IsThere;
+
+        public BallState(bool isThere, Vector3 position, Vector3 velocity)
+        {
+            IsThere = isThere;
+            (x, y, z) = (Pack(position.x), Pack(position.y), Pack(position.z));
+            (speedX, speedY, speedZ) = (Pack(velocity.x), Pack(velocity.y), Pack(velocity.z));
+        }
+
+        static short Pack(float meters) => (short)Mathf.Clamp(Mathf.RoundToInt(meters * 100f), short.MinValue, short.MaxValue);
+
+        /// <summary>Wie die Kugel gedreht ist, sieht man kaum. Darum wird es nicht verschickt.</summary>
+        public Motion Motion => new Motion(new Vector3(x, y, z) / 100f, Quaternion.identity, new Vector3(speedX, speedY, speedZ) / 100f, Vector3.zero);
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref IsThere);
+            if (!IsThere) return;
+            serializer.SerializeValue(ref x);
+            serializer.SerializeValue(ref y);
+            serializer.SerializeValue(ref z);
+            serializer.SerializeValue(ref speedX);
+            serializer.SerializeValue(ref speedY);
+            serializer.SerializeValue(ref speedZ);
         }
     }
 

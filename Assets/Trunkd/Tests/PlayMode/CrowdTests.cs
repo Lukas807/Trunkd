@@ -142,14 +142,14 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
-        public IEnumerator EveryMap_HasFourFreeStartPlaces_AndTheCameraSeesAllCars([Values(0, 1, 2, 3, 4)] int map)
+        public IEnumerator EveryMap_HasFourFreeStartPlaces_AndTheCameraSeesAllCars([NUnit.Framework.Range(0, 9)] int map)
         {
-            yield return Load(4, map);
+            // Noch vor dem Startsignal, danach drehen und bewegen sich manche Karten.
+            yield return Load(4, map, false);
             for (int i = 0; i < 40; i++) yield return new WaitForFixedUpdate();
             var view = Object.FindAnyObjectByType<PartyCamera>().GetComponent<Camera>();
             yield return new WaitForSeconds(1f);
-            Transform[] places = match.Maps.Current.spawnPoints;
-            Assert.GreaterOrEqual(places.Length, 4);
+            List<StartPlace> places = match.Maps.Current.DrawStarts(4, match.State.Luck);
             for (int i = 0; i < cars.Length; i++)
             {
                 Vector3 away = cars[i].transform.position - places[i].position;

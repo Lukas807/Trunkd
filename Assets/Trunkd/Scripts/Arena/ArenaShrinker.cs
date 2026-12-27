@@ -11,9 +11,9 @@ namespace Trunkd
         /// <summary>Aktuelle Größe, 1 = volle Arena.</summary>
         public float Size => maps.Current.Size;
 
-        /// <summary>Liegt der Punkt hinter der Bande oder unter dem Boden? Beim offenen Tisch ist Herunterfallen dagegen erlaubt.</summary>
+        /// <summary>Liegt der Punkt hinter der Bande oder unter dem Boden? Wo man herunterfallen darf, zählt das nicht.</summary>
         public bool IsOutside(Vector3 position) =>
-            !maps.Current.openEdge && (position.y < -1f || maps.Current.DistanceToEdge(position) > 1f);
+            !maps.Current.CanFallOut && (position.y < -1f || maps.Current.DistanceToEdge(position) > 1f);
 
         /// <param name="progress">0 = volle Größe, 1 = kleinste Größe</param>
         public void SetProgress(float progress) => maps.Current.SetSize(Mathf.Lerp(1f, rules.smallestSize, progress));

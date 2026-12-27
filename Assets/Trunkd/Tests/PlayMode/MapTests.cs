@@ -242,9 +242,10 @@ namespace Trunkd.Tests
         public IEnumerator EveryRoundAnotherMap_GoesThroughAll()
         {
             yield return Load(99, false); // hinter dem letzten Spielfeld liegt "jede Runde anders"
+            var seen = new HashSet<int>();
             for (int round = 0; round < 3; round++)
             {
-                Assert.AreEqual(round, maps.Index);
+                Assert.IsTrue(seen.Add(maps.Index), "Kein Spielfeld doppelt, solange nicht alle dran waren.");
                 yield return WaitFor(RoundPhase.Playing);
                 match.ReportHit(round % 2, 1 - round % 2);
                 yield return WaitFor(RoundPhase.RoundOver);

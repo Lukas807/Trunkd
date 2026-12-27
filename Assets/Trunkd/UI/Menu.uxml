@@ -21,6 +21,11 @@
             <ui:Label class="menu__row" />
             <ui:Label class="menu__row" />
             <ui:Label class="menu__row" />
+            <ui:Label class="menu__row" />
+            <ui:Label class="menu__row" />
+            <ui:Label class="menu__row" />
+            <ui:Label class="menu__row" />
+            <ui:Label class="menu__row" />
         </ui:VisualElement>
         <ui:VisualElement name="help" class="help" picking-mode="Ignore">
             <ui:VisualElement name="cards" class="controls" />

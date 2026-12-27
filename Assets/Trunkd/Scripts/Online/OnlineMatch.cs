@@ -24,6 +24,10 @@ namespace Trunkd
         readonly CarPrediction[] predictions = NewForEveryone<CarPrediction>();
         readonly DriveInput[] recentInputs = new DriveInput[InputsPerMessage];
         readonly CarState[] truth = new CarState[PlayerSet.Max];
+        /// <summary>Kugeln des laufenden Spielfelds, wie sie beim Gastgeber liegen.</summary>
+        BallState[] ballTruth = Array.Empty<BallState>();
+        CarPrediction[] ballPredictions = Array.Empty<CarPrediction>();
+        float truthClock;
 
         OnlineSession session;
         RoundManager match;
@@ -46,9 +50,13 @@ namespace Trunkd
         /// <summary>Eigener Platz oder -1, solange der Gastgeber noch keinen vergeben hat.</summary>
         public int Seat { get; private set; } = NoSeat;
 
-        static T[] NewForEveryone<T>() where T : new()
+        RollingBall[] Balls => match.Maps.Current.balls;
+
+        static T[] NewForEveryone<T>() where T : new() => New<T>(PlayerSet.Max);
+
+        static T[] New<T>(int count) where T : new()
         {
-            var all = new T[PlayerSet.Max];
+            var all = new T[count];
             for (int i = 0; i < all.Length; i++) all[i] = new T();
             return all;
         }
@@ -98,7 +106,7 @@ namespace Trunkd
         {
             if (!IsActive || Time.unscaledTime < nextSend) return;
             nextSend = Mathf.Max(nextSend + SendInterval, Time.unscaledTime);
-            if (IsServer) ShowTruthRpc(messageNumber++, Array.ConvertAll(guestInputs, buffer => buffer.LastUsed), match.State, StatesOf(match.Alive));
+            if (IsServer) ShowTruthRpc(messageNumber++, Array.ConvertAll(guestInputs, buffer => buffer.LastUsed), match.State, StatesOf(match.Alive), Array.ConvertAll(Balls, ball => ball.State));
             else if (step > 0) SteerRpc(step, InputsInOrder());
         }
 
@@ -184,7 +192,7 @@ namespace Trunkd
         void AskHostToContinue() => ContinueRpc(match.State.Setup);
 
         [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
-        void ShowTruthRpc(int number, int[] usedSteps, MatchState state, CarState[] states)
+        void ShowTruthRpc(int number, int[] usedSteps, MatchState state, CarState[] states, BallState[] balls)
         {
             if (!IsActive || Seat == NoSeat || number < messageNumber) return; // überholt von einer neueren Nachricht
             messageNumber = number + 1;
@@ -194,9 +202,12 @@ namespace Trunkd
             {
                 setup = state.Setup;
                 foreach (CarPrediction prediction in predictions) prediction.Clear();
+                ballPredictions = New<CarPrediction>(Balls.Length);
             }
             for (int player = 0, i = 0; player < cars.Length; player++)
                 if (state.Alive.Contains(player)) truth[player] = states[i++];
+            ballTruth = balls;
+            truthClock = state.MapClock;
             truthPlayers = state.Alive;
             truthStep = usedSteps[Seat];
             hasNewTruth = match.Phase == state.Phase;
@@ -206,6 +217,7 @@ namespace Trunkd
         {
             for (int i = 0; i < cars.Length; i++)
                 if (match.Alive.Contains(i)) predictions[i].Record(step, cars[i].Motion);
+            for (int i = 0; i < ballPredictions.Length; i++) ballPredictions[i].Record(step, Balls[i].Motion);
             if (hasNewTruth && match.Phase is RoundPhase.Countdown or RoundPhase.Playing) MatchTruth();
             hasNewTruth = false;
 
@@ -227,6 +239,12 @@ namespace Trunkd
                 cars[i].MatchStun(truth[i].StunLeft - age);
                 shields[i].Match(truth[i].ShieldLeft - age);
                 cars[i].MatchNitro(truth[i].Nitro);
+            }
+            match.MatchMapClock(truthClock + age);
+            for (int i = 0; i < Mathf.Min(ballPredictions.Length, ballTruth.Length); i++)
+            {
+                Balls[i].Follow(ballTruth[i].IsThere);
+                if (ballTruth[i].IsThere && ballPredictions[i].TryCorrect(truthStep, ballTruth[i].Motion, out Motion correction)) Balls[i].Nudge(correction);
             }
         }
 

@@ -25,6 +25,9 @@ Versionen: Unity 6000.7.0f1, `com.unity.netcode.gameobjects` 3.3.1, `com.unity.s
 
 ## Regeln beim Ändern
 
+- Startplätze werden nicht verschickt, nur die Losnummer der Runde (`MatchState.Luck`). Jeder lost damit dieselben Plätze aus. Auch Reihenfolge und Richtung der Pizzastücke hängen daran.
+- Zug, Plattenteller, Tonarm, Flipperfinger und Pizzastücke hängen nur an der Uhr der Runde (`MatchState.MapClock`). Gäste gleichen diese Uhr sanft an.
+- Kugeln rechnet jeder selbst mit, der Gastgeber schickt mit jedem Stand Ort und Tempo (`BallState`) zur Korrektur. Ob eine Kugel gefallen ist, entscheidet nur er.
 - `OnlineSession.ProtocolVersion` erhöhen, wenn sich Fahrwerte, Regeln oder Nachrichten ändern. Verschiedene Versionen verbinden sich dann nicht.
 - `Assets/NetcodeConfig.asset`: „Enable Client Server Bootstrap“ aus und „Physics Run Mode“ auf „User Controlled“ lassen, sonst übernimmt Unity Netcode die Physik.
 - Bricht die Leitung eines Gasts 10 Sekunden ab, gilt er als gegangen. Verschwindet der Gastgeber, landen alle im Menü.

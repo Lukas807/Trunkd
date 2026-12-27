@@ -1,6 +1,6 @@
 # Trunk'd
 
-Kleines, chaotisches Party-Minispiel für zwei bis vier Spieler, an einem Bildschirm oder online: Boller, Frieda, Frosch und Ente rammen sich mit Aufzieh-Scootern durch Spielzimmer, Küche, Bad, Garten und Büro. Düse dem Gegner mit Vollgas in die Seite!
+Kleines, chaotisches Party-Minispiel für zwei bis vier Spieler, an einem Bildschirm oder online: Boller, Frieda, Frosch und Ente rammen sich mit Aufzieh-Scootern durch Spielzimmer, Küche und Bad, über Billardtisch, Plattenspieler und Pizza. Düse dem Gegner mit Vollgas in die Seite!
 
 - **Unity** 6000.7.0f1 (LTS), URP, Input System
 - **Szene** `Assets/Trunkd/Scenes/Game.unity`
@@ -56,8 +56,9 @@ Gamepad: rechter/linker Trigger oder A/B für Gas und Rückwärts, linker Stick 
 - Wer getroffen wird, ist für diese Runde raus. **Der Letzte bekommt den Punkt**, zu zweit also gleich der erste Volltreffer.
 - Wer zuerst drei Runden hat, gewinnt das Match. Treffen sich zwei gleichzeitig, sind beide raus. Bleibt niemand übrig, wird die Runde wiederholt.
 - **Nitro** macht für etwa anderthalb Sekunden deutlich schneller. Der Tank füllt sich langsam von selbst, schnell beim Driften und ganz mit einem goldenen Schlüssel.
-- Eine Bande umgibt die Arena, niemand kann herausfallen. Nur der Küchentisch ist offen: Wer dort herunterfällt, ist raus. Gerät ein Auto doch einmal dahinter, kommt es nach 1,5 Sekunden zurück und ist kurz geschützt (es blinkt).
-- Nach 60 Sekunden rückt die Bande nach innen, bis die Arena halb so breit ist. Auf dem Küchentisch erscheint sie dann erst.
+- Auf Spielzimmer, Badewanne, Sandkasten und Nachtschicht umgibt eine Bande die Arena, niemand kann herausfallen. Auf allen anderen Feldern gibt es Kanten oder Löcher: Wer fällt, ist raus. Gerät ein Auto doch einmal dahinter, kommt es nach 1,5 Sekunden zurück und ist kurz geschützt (es blinkt).
+- Nach 60 Sekunden rückt die Bande nach innen, bis die Arena halb so breit ist. Auf dem Küchentisch erscheint sie dann erst. Die fünf Felder mit beweglichen Teilen bleiben groß, dafür drehen dort die Teile auf.
+- Jede Runde beginnt an ausgelosten Plätzen, mit Abstand zu den anderen und freier Fahrt nach vorn. Online sehen alle dieselben.
 
 ## Spielfelder
 
@@ -70,8 +71,15 @@ Vor dem Match wählbar, auf Wunsch jede Runde ein anderes. Online wählt, wer da
 | Badewanne | Pfützen sind glatt, der Abfluss zieht zur Mitte, Schaum versteckt den Boden |
 | Sandkasten | Loser Sand bremst, feste Spuren nicht. Jede Fahrt walzt neue Spuren. Über die Hügel kann man springen |
 | Nachtschicht | Dunkel, nur Schreibtischlampe und Scheinwerfer. Das Lineal ist eine Rampe |
+| Billardtisch | Sechs Löcher und neun Kugeln, die man wegrempeln und versenken kann. Am Ende ziehen die Löcher alles an |
+| Plattenspieler | Der Boden dreht alle mit, alle zehn Sekunden fegt der Tonarm darüber. Vorher zuckt und kratzt er. Am Ende dreht die Platte fast doppelt so schnell |
+| Flipper | Pilze, Schleudern und zwei Flipperfinger schießen Autos zurück, eine Stahlkugel rollt mit. Unten zwischen den Fingern geht es raus. Am Ende kippt das Feld |
+| Pizza | Alle zwölf Sekunden wird das nächste Stück weggezogen, vorher wackelt es. Ein Stück bleibt |
+| Modelleisenbahn | Der Zug schiebt alles weg. Kurz bevor er aus dem Tunnel kommt, pfeift er und die Schranken gehen zu. Am Ende fährt er schneller |
 
-Neue Spielfelder entstehen in `Tools/BuildScene.cs` (`BuildMaps`). Ob ein Rand offen ist, bestimmt `Open Edge` an der Komponente `Arena Map`.
+Neue Spielfelder entstehen in `Tools/BuildScene.cs` (`BuildMaps`). Ob ein Rand offen ist, bestimmt `Open Edge` an der Komponente `Arena Map`, ab welcher Tiefe man raus ist, `Fall Depth`. Startplätze sucht das Skript beim Bauen der Szene selbst: überall, wo ein Auto eben steht und nach vorn Platz hat.
+
+Tempo und Takt der beweglichen Teile stehen in der Szene an der Karte (`Pool Pockets`, `Turntable`, `Pinball Table`, `Pizza Table`, `Train Line`).
 
 ## Aufbau
 
@@ -82,7 +90,7 @@ Neue Spielfelder entstehen in `Tools/BuildScene.cs` (`BuildMaps`). Ob ein Rand o
 | `Hits` | Bewertung der Zusammenstöße: gestreift, satt oder Volltreffer |
 | `Effects` | Knockout-Szene, Rempler-Effekte, kurzer Zeitstopp, Sounds, Fell, Zuschauer am Rand |
 | `Match` | Regeln, Punktestand, Rundenablauf, HUD, Startmenü mit Bühne und Pause (Aussehen in `Assets/Trunkd/UI`) |
-| `Arena` | Spielfelder mit Umriss, Bande, Untergründen, Hindernissen und Schlüsseln, Schrumpfen, Aufstellen der Autos |
+| `Arena` | Spielfelder mit Umriss, Bande, Untergründen, Hindernissen und Schlüsseln, bewegliche Teile, rollende Kugeln, Schrumpfen, Aufstellen der Autos |
 | `Online` | Spiel erstellen und beitreten, Warteraum, Abgleich zwischen den PCs (siehe `NETWORKING.md`) |
 | `Camera` | Kamera, die alle Autos im Bild hält |
 | `Common` | Farbpalette, Namen der Fahrer, wer mitspielt |

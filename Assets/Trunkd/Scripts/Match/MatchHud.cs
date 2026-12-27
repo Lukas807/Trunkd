@@ -192,7 +192,7 @@ namespace Trunkd
         void ShowTimer()
         {
             bool shrinking = match.Phase == RoundPhase.Playing && match.TimeUntilShrink <= 0f;
-            timer.text = shrinking ? "ARENA SCHRUMPFT!" : Mathf.CeilToInt(match.TimeUntilShrink).ToString();
+            timer.text = shrinking ? match.Maps.Current.alarm : Mathf.CeilToInt(match.TimeUntilShrink).ToString();
             timer.EnableInClassList("timer--alarm", shrinking);
         }
 
@@ -225,7 +225,7 @@ namespace Trunkd
                     break;
                 case RoundPhase.RoundOver:
                     Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} PUNKTET!",
-                        (match.WonByFall ? $"{Drivers.NameOf(match.LastVictim)} ist vom Tisch gefallen   " : "") + ScoreLine, match.RoundWinner);
+                        (match.WonByFall ? $"{Drivers.NameOf(match.LastVictim)} {match.Maps.Current.fallText}   " : "") + ScoreLine, match.RoundWinner);
                     break;
                 case RoundPhase.MatchOver:
                     Show($"{Drivers.NameOf(match.RoundWinner).ToUpperInvariant()} GEWINNT!", "Revanche?  Enter  oder  Start / Y", match.RoundWinner);

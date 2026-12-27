@@ -58,8 +58,9 @@ namespace Trunkd
         public float StunLeft => stunLeft;
         public Motion Motion => new Motion(body.position, body.rotation, body.linearVelocity, body.angularVelocity);
         public bool IsGrounded => groundedWheels > 0;
-        public float ForwardSpeed => Vector3.Dot(body.linearVelocity, transform.forward);
-        public float SidewaysSpeed => Vector3.Dot(body.linearVelocity, transform.right);
+        /// <summary>Tempo gegenüber dem Boden, auch wenn der sich selbst bewegt.</summary>
+        public float ForwardSpeed => Vector3.Dot(body.linearVelocity - Ground.Flow, transform.forward);
+        public float SidewaysSpeed => Vector3.Dot(body.linearVelocity - Ground.Flow, transform.right);
 
         /// <summary>Tempo vor dem letzten Physikschritt, also vor einem gerade gemeldeten Aufprall.</summary>
         public Vector3 VelocityBeforeStep => velocityBeforeStep;
@@ -224,7 +225,7 @@ namespace Trunkd
 
             float steerAuthority = Mathf.Clamp(forwardSpeed / tuning.fullSteerSpeed, -1f, 1f);
             if (Map != null && Mathf.Abs(forwardSpeed) > 1f) Map.RollOver(body.position, forward * Mathf.Sign(forwardSpeed));
-            TurnTowards(steer * steerAuthority * tuning.turnRate, tuning.turnResponse * control, dt);
+            TurnTowards(steer * steerAuthority * tuning.turnRate + Ground.Turn, tuning.turnResponse * control, dt);
         }
 
         float TargetSpeed()

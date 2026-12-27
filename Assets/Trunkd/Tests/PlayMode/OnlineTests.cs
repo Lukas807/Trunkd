@@ -152,6 +152,45 @@ namespace Trunkd.Tests
         }
 
         [UnityTest]
+        public IEnumerator Guest_TakesStartPlaces_AndTheClockOfTheMap_FromTheHost()
+        {
+            yield return LoadAsGuest();
+            MatchState host = NewState(40, 1, RoundPhase.Countdown);
+            host.Map = 9;
+            host.Luck = 4711;
+            match.Follow(host);
+            Assert.AreEqual(4711, match.State.Luck);
+            var places = match.Maps.Current.DrawStarts(2, 4711);
+            for (int i = 0; i < 2; i++) Assert.Less(Vector3.Distance(cars[i].transform.position, places[i].position), 0.5f, cars[i].name);
+
+            Transform engine = match.Maps.Current.transform.Find("Lok");
+            Vector3 parked = engine.position;
+            host.Phase = RoundPhase.Playing;
+            match.Follow(host);
+            match.MatchMapClock(5f);
+            for (int i = 0; i < 5; i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(5f, match.State.MapClock, 0.1f, "Eine große Abweichung holt der Gast sofort auf.");
+            Assert.Greater(Vector3.Distance(engine.position, parked), 5f, "Der Zug steht dort, wo er beim Gastgeber ist.");
+
+            float before = match.State.MapClock;
+            match.MatchMapClock(before - 0.05f);
+            for (int i = 0; i < 40; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                Assert.GreaterOrEqual(match.State.MapClock, before, "Die Uhr läuft nie rückwärts.");
+                before = match.State.MapClock;
+            }
+        }
+
+        [Test]
+        public void BallState_KeepsPlaceAndSpeed_ToTheCentimetre()
+        {
+            var state = new BallState(true, new Vector3(-21.337f, 1.361f, 14.002f), new Vector3(12.5f, -0.25f, -19.99f));
+            Assert.Less(Vector3.Distance(state.Motion.Position, new Vector3(-21.337f, 1.361f, 14.002f)), 0.01f);
+            Assert.Less(Vector3.Distance(state.Motion.Velocity, new Vector3(12.5f, -0.25f, -19.99f)), 0.01f);
+        }
+
+        [UnityTest]
         public IEnumerator Guest_TakesMap_Keys_AndFalls_FromTheHost()
         {
             yield return LoadAsGuest();

@@ -307,7 +307,7 @@ namespace Trunkd.Tests
                 Assert.Less(t, 3f, "Kein Schutz nach dem Zurückholen.");
                 yield return null;
             }
-            Assert.Less(one.transform.position.magnitude, 16f);
+            Assert.Less(match.Maps.Current.DistanceToEdge(one.transform.position), -2f, "Zurück auf dem Feld.");
             yield return new WaitForSeconds(match.Rules.protectionTime + 0.2f);
             Assert.IsFalse(shield.IsProtected);
             Assert.AreEqual(0, match.Score.RoundsOf(1), "Zurückholen darf keinen Punkt geben.");

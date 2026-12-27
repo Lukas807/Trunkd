@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace Trunkd
@@ -29,6 +30,14 @@ namespace Trunkd
         public AudioClip skidSound;
     }
 
+    /// <summary>Freie Stelle, an der eine Runde beginnen kann, mit Platz nach vorn.</summary>
+    [Serializable]
+    public struct StartPlace
+    {
+        public Vector3 position;
+        public float heading;
+    }
+
     /// <summary>
     /// Ein Spielfeld mit allem, was dazugehört. Alle liegen fertig in der Szene, aktiv ist immer nur eins,
     /// siehe <see cref="Maps"/>.
@@ -41,6 +50,14 @@ namespace Trunkd
         public ArenaOutline outline = new ArenaOutline(16f, 16f, 16f);
         [Tooltip("An: Kein Rand. Wer herunterfällt, verliert die Runde. Erst beim Schrumpfen kommt eine Bande.")]
         public bool openEdge;
+        [Tooltip("So viele Meter unter der Fahrbahn ist man raus. 0 = Hier kann niemand herunterfallen.")]
+        public float fallDepth;
+        [Tooltip("Steht nach dem Namen, z. B. \"ist vom Tisch gefallen\".")]
+        public string fallText = "ist heruntergefallen";
+        [Tooltip("An: Das Feld bleibt groß. Statt zu schrumpfen, drehen am Ende die beweglichen Teile auf.")]
+        public bool fixedSize;
+        [Tooltip("Steht oben, sobald das Ende der Runde beginnt.")]
+        public string alarm = "ARENA SCHRUMPFT!";
         public MapLook look = new MapLook();
 
         [Header("Teile")]
@@ -51,9 +68,11 @@ namespace Trunkd
         public FoamPuff[] foam = Array.Empty<FoamPuff>();
         public Drain drain;
         public SandField sand;
-        [Tooltip("Startplätze, der Reihe nach vergeben. Die ersten beiden liegen sich gegenüber, es müssen mindestens vier sein.")]
-        public Transform[] spawnPoints;
-        [Tooltip("Wird beim Schrumpfen in der Breite skaliert: Bande und Startplätze.")]
+        public MapMachine machine;
+        public RollingBall[] balls = Array.Empty<RollingBall>();
+        [Tooltip("Alle freien Stellen (sucht Tools/BuildScene.cs). Jede Runde werden daraus zufällige ausgelost.")]
+        public StartPlace[] startPlaces = Array.Empty<StartPlace>();
+        [Tooltip("Wird beim Schrumpfen in der Breite skaliert.")]
         public Transform[] scaled = Array.Empty<Transform>();
         [Tooltip("Rückt beim Schrumpfen nach innen: Hindernisse, Pfützen und Schlüssel.")]
         public Transform[] moved = Array.Empty<Transform>();
@@ -64,6 +83,7 @@ namespace Trunkd
 
         /// <summary>Aktuelle Größe, 1 = volle Arena.</summary>
         public float Size { get; private set; } = 1f;
+        public bool CanFallOut => fallDepth > 0f;
         public CarController[] Cars { get; set; } = Array.Empty<CarController>();
 
         void Awake()
@@ -73,15 +93,60 @@ namespace Trunkd
             ResetGround();
         }
 
-        public void ResetGround()
+        /// <param name="luck">Losnummer der Runde: Manche Karten laufen jedes Mal etwas anders ab, online bei allen gleich.</param>
+        public void ResetGround(int luck = 0)
         {
+            if (machine != null) machine.Restart(luck);
+            foreach (RollingBall ball in balls) ball.Restore();
             if (sand != null) sand.Smooth();
             foreach (FoamPuff puff in foam) puff.Restore();
         }
 
+        /// <summary>Lost Startplätze mit gutem Abstand zueinander aus. Dieselbe Losnummer ergibt überall dieselben Plätze.</summary>
+        public List<StartPlace> DrawStarts(int count, int luck)
+        {
+            const float turnedBy = 20f;
+            var random = new System.Random(luck);
+            var order = new List<StartPlace>(startPlaces);
+            for (int i = order.Count - 1; i > 0; i--)
+            {
+                int other = random.Next(i + 1);
+                (order[i], order[other]) = (order[other], order[i]);
+            }
+
+            var drawn = new List<StartPlace>();
+            // Erst weit auseinander versuchen. Passen so nicht alle hin, dürfen sie Stück für Stück näher zusammen.
+            for (float gap = outline.Reach * (count > 2 ? 0.8f : 1f); drawn.Count < count; gap *= 0.9f)
+            {
+                drawn.Clear();
+                foreach (StartPlace place in order)
+                {
+                    if (drawn.Count == count) break;
+                    if (drawn.TrueForAll(taken => Vector3.Distance(taken.position, place.position) >= gap)) drawn.Add(place);
+                }
+            }
+            for (int i = 0; i < count; i++)
+            {
+                StartPlace place = drawn[i];
+                place.heading += turnedBy * ((float)random.NextDouble() * 2f - 1f);
+                drawn[i] = place;
+            }
+            return drawn;
+        }
+
+        /// <summary>Ein Physikschritt der beweglichen Teile.</summary>
+        /// <param name="clock">Sekunden seit dem Startsignal.</param>
+        /// <param name="decides">Nur wer das Spiel ausrechnet, nimmt gefallene Kugeln vom Tisch. Gäste warten auf ihn.</param>
+        public void Run(float clock, bool running, bool decides)
+        {
+            if (machine != null) machine.Run(clock, running);
+            if (!decides) return;
+            foreach (RollingBall ball in balls) ball.CheckFall(fallDepth);
+        }
+
         public void SetSize(float size)
         {
-            if (Mathf.Approximately(size, Size)) return;
+            if (fixedSize || Mathf.Approximately(size, Size)) return;
             Size = size;
             if (openEdge) wall.gameObject.SetActive(size < 1f);
             foreach (Transform part in scaled) part.localScale = new Vector3(size, 1f, size);
@@ -108,6 +173,7 @@ namespace Trunkd
             foreach (GroundPatch patch in patches)
                 if (patch.Contains(position)) patch.Affect(ref feel);
             if (drain != null) feel.Flow = drain.FlowAt(position);
+            if (machine != null) machine.Affect(ref feel, position);
             if (sand != null) sand.Affect(ref feel, position + heading);
             return feel;
         }

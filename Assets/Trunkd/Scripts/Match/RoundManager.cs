@@ -20,8 +20,8 @@ namespace Trunkd
         const float SkipLock = 0.25f;
         /// <summary>So lange darf beim Gast die Treffer-Szene noch zu Ende laufen, wenn der Gastgeber schon fertig ist.</summary>
         const float SequenceGrace = 0.4f;
-        /// <summary>So tief unter der Tischkante gilt ein Auto als heruntergefallen.</summary>
-        const float FallDepth = 2.5f;
+        /// <summary>Geht die Uhr der Karte beim Gast um mehr Sekunden falsch, springt sie statt zu gleiten.</summary>
+        const float ClockJump = 0.3f;
         /// <summary>So tief unter dem Feld verschwindet ein ausgeschiedenes Auto ganz.</summary>
         const float VanishDepth = 40f;
 
@@ -48,6 +48,12 @@ namespace Trunkd
         /// <summary>Wer ab der nächsten Runde mitspielt.</summary>
         PlayerSet invited = PlayerSet.FirstOnes(2);
         float resultWaitsSince;
+        /// <summary>Losnummer der Runde. Aus ihr ergeben sich Startplätze und Ablauf der Karte.</summary>
+        int luck;
+        /// <summary>Reihenfolge bei "jede Runde anders", für jedes Match neu gemischt.</summary>
+        int[] mapOrder;
+        float mapClock;
+        float mapClockError;
 
         /// <summary>Der Gast möchte die Treffer-Szene überspringen oder eine Revanche.</summary>
         public event Action ContinueRequested;
@@ -191,7 +197,19 @@ namespace Trunkd
             Score = new MatchScore(rules.roundsToWin);
             RoundNumber = 1;
             replay = false;
+            ShuffleMaps();
             ResetRound();
+        }
+
+        void ShuffleMaps()
+        {
+            mapOrder = new int[maps.Count];
+            for (int i = 0; i < mapOrder.Length; i++)
+            {
+                int other = UnityEngine.Random.Range(0, i + 1);
+                mapOrder[i] = mapOrder[other];
+                mapOrder[other] = i;
+            }
         }
 
         void ResetRound()
@@ -207,12 +225,14 @@ namespace Trunkd
             Players = Alive = invited;
             arena.SetProgress(0f);
             // Beim Gast bestimmt der Gastgeber das Spielfeld, siehe FollowNewRound.
-            if (Role != MatchRole.Guest) maps.Show(ChangesMapEveryRound ? (RoundNumber - 1) % maps.Count : MapChoice);
-            maps.Current.ResetGround();
+            if (Role != MatchRole.Guest) maps.Show(ChangesMapEveryRound ? mapOrder[(RoundNumber - 1) % maps.Count] : MapChoice);
+            mapClock = mapClockError = 0f;
+            if (Role != MatchRole.Guest) luck = UnityEngine.Random.Range(0, ushort.MaxValue + 1);
+            maps.Current.ResetGround(luck);
             if (maps.Current.sand != null) marks.Clear();
             keys.Restore();
             respawner.enabled = Role != MatchRole.Guest;
-            respawner.PlaceAtStart(Players);
+            respawner.PlaceAtStart(Players, luck);
         }
 
         void ForgetHits()
@@ -230,6 +250,27 @@ namespace Trunkd
         }
 
         void UpdateDriving() => input.DrivingEnabled = Phase == RoundPhase.Playing && !(IsOnline && IsPaused);
+
+        /// <summary>
+        /// Zug, Plattenteller und alle anderen beweglichen Kartenteile hängen nur an dieser Uhr. Sie läuft im Takt der Physik,
+        /// darum stehen sie online bei allen an derselben Stelle.
+        /// </summary>
+        void FixedUpdate()
+        {
+            bool running = Phase == RoundPhase.Playing;
+            if (running)
+            {
+                float catchUp = Mathf.Abs(mapClockError) > ClockJump ? mapClockError : mapClockError * 0.1f;
+                // Nie rückwärts, sonst käme manches Geräusch doppelt.
+                catchUp = Mathf.Max(catchUp, -Time.fixedDeltaTime);
+                mapClock += Time.fixedDeltaTime + catchUp;
+                mapClockError -= catchUp;
+            }
+            maps.Current.Run(mapClock, running, Role != MatchRole.Guest);
+        }
+
+        /// <summary>Beim Gast: So spät ist es auf der Karte des Gastgebers.</summary>
+        public void MatchMapClock(float hostClock) => mapClockError = hostClock - mapClock;
 
         void Update()
         {
@@ -290,20 +331,20 @@ namespace Trunkd
             AdvanceRound();
             if (pendingHits.Count == 0)
             {
-                if (maps.Current.openEdge) NoticeFalls();
+                if (maps.Current.CanFallOut) NoticeFalls();
                 return;
             }
             pendingTime += Time.deltaTime;
             if (pendingTime > rules.tieWindow) DecideHits();
         }
 
-        /// <summary>Runter vom Tisch, raus aus der Runde. Bleibt niemand übrig, wird wiederholt.</summary>
+        /// <summary>Runter vom Feld, raus aus der Runde. Bleibt niemand übrig, wird wiederholt.</summary>
         void NoticeFalls()
         {
             int before = Alive.Count;
             for (int player = 0; player < cars.Length; player++)
             {
-                if (!Alive.Contains(player) || cars[player].transform.position.y > -FallDepth) continue;
+                if (!Alive.Contains(player) || cars[player].transform.position.y > -maps.Current.fallDepth) continue;
                 victimOfHit = player;
                 KnockOut(player, true);
             }
@@ -440,6 +481,8 @@ namespace Trunkd
             Scores = Score.Packed,
             Replay = replay,
             Map = (byte)maps.Index,
+            Luck = (ushort)luck,
+            MapClock = mapClock,
             Keys = keys.Mask
         };
 
@@ -483,6 +526,7 @@ namespace Trunkd
             invited = host.Players;
             RoundNumber = host.RoundNumber;
             replay = host.Replay;
+            luck = host.Luck;
             ResetRound();
             Score.Packed = host.Scores;
             setup = host.Setup;
@@ -497,7 +541,7 @@ namespace Trunkd
             {
                 if (!Alive.Contains(player) || host.Alive.Contains(player)) continue;
                 if (host.Phase == RoundPhase.HitMoment && (player == host.Attacker || player == host.Victim)) continue;
-                KnockOut(player, cars[player].transform.position.y < -1f);
+                KnockOut(player, maps.Current.CanFallOut && cars[player].transform.position.y < -0.4f * maps.Current.fallDepth);
             }
         }
 

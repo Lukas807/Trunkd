@@ -10,6 +10,8 @@ namespace Trunkd
         public float Push;
         /// <summary>So schnell zieht der Boden das Auto mit, in m/s.</summary>
         public Vector3 Flow;
+        /// <summary>So schnell dreht der Boden das Auto mit, in Grad pro Sekunde im Uhrzeigersinn.</summary>
+        public float Turn;
         public bool IsWet;
         /// <summary>Loser Sand, der beim Durchfahren spritzt.</summary>
         public bool IsLoose;

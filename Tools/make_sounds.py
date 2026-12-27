@@ -281,6 +281,18 @@ save("Boing", mix((0, 1.0, cut(load("boing_1", low=70))), (0, 0.3, donk(165.0)))
 save("Toast", mix((0, 1.0, cut(load("toast_3", low=120))), (0.05, 0.5, pluck(C6, 0.7)), (0.05, 0.25, pluck(E6, 0.7))), level=0.17)
 for i, name in enumerate(("foam_1", "foam_0", "foam_3")):
     save(f"Foam{i}", cut(load(name, low=200), 0.1), peak=0.7, level=0.11)
+toot = load("toot_1", 0.12, 1.2, low=200)
+toot_tone = tone_of(toot, 700, 850)
+def whistle_chord(length):
+    """Spielzeuglok: C-Dur aus einer einzigen Pfeife."""
+    return mix(*[(0, gain, fade(pitched(toot, f / toot_tone)[:int(length * RATE)], 0.012, 0.09)) for f, gain in ((C5, 0.7), (659.3, 0.6), (G5, 0.8))])
+save("Toot", mix((0, 0.9, whistle_chord(0.16)), (0.24, 1.0, whistle_chord(0.52))), level=0.16)
+for i, (name, note) in enumerate((("ding_3", C6), ("ding_2", E6), ("ding_3", G6))):
+    save(f"Ding{i}", mix((0, 0.8, cut(load(name, low=200))), (0, 0.7, pluck(note, 0.6)), (0, 0.35, pluck(note * 2, 0.4)), (0, 0.4, donk(196.0))), level=0.17)
+for i, ratio in enumerate((2.1, 2.4)):
+    knock = fade(pitched(cut(load("blocks_3", low=250), 0.12), ratio)[:int(0.09 * RATE)], 0.0005, 0.07)
+    save(f"Clack{i}", mix((0, 1.0, knock), (0, 0.5, tick(i, 1.3))), peak=0.8, level=0.13)
+save("Scratch", mix((0, 1.0, cut(load("scratch_1", low=200), 0.1)), (0.02, 0.25, pitched(squeak, 0.9))), peak=0.8, level=0.14)
 down = cut(load("fall_3", 0.0, 1.45, low=300))
 save("Fall", mix((0, 0.8, down), (len(down) / RATE - 0.05, 0.9, cut(load("land_3", low=60))), (len(down) / RATE - 0.05, 0.6, donk()), (len(down) / RATE + 0.02, 0.2, squeak)), level=0.18)
 for i, name in enumerate(("cheer_1", "cheer_0")):
