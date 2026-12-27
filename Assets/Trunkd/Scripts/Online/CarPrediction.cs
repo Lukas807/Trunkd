@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace Trunkd
 {
     /// <summary>
@@ -13,18 +15,36 @@ namespace Trunkd
         /// <summary>Ab so vielen Metern Abweichung springt das Auto sofort an die richtige Stelle.</summary>
         const float JumpDistance = 3f;
 
+        const float StunTolerance = 0.05f;
+
         readonly Motion[] past = new Motion[Length];
+        readonly float[] pastStun = new float[Length];
         int newest;
         int count;
 
         public void Clear() => count = 0;
 
         /// <param name="step">Fortlaufende Nummer des Physikschritts, jedes Mal eins mehr.</param>
-        public void Record(int step, Motion motion)
+        /// <param name="stun">So lange ist das Auto nach einem Rempler noch benommen.</param>
+        public void Record(int step, Motion motion, float stun = 0f)
         {
             past[step % Length] = motion;
+            pastStun[step % Length] = stun;
             newest = step;
             if (count < Length) count++;
+        }
+
+        /// <summary>
+        /// Wie lange das Auto jetzt noch benommen ist, falls der Gastgeber damals etwas anderes gesehen hat.
+        /// Ein Rempler, den er noch gar nicht kennen kann, bleibt so erhalten.
+        /// </summary>
+        public bool TryCorrectStun(int step, float truth, float stepLength, out float now)
+        {
+            now = 0f;
+            if (step > newest || step <= newest - count || Mathf.Abs(truth - pastStun[step % Length]) <= StunTolerance) return false;
+            for (int i = step; i <= newest; i++) pastStun[i % Length] = Mathf.Max(0f, truth - (i - step) * stepLength);
+            now = pastStun[newest % Length];
+            return true;
         }
 
         /// <summary>Vergleicht die Wahrheit mit der eigenen Vergangenheit und nennt die nötige Korrektur für jetzt.</summary>

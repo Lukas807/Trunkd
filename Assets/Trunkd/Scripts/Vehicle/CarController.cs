@@ -99,11 +99,8 @@ namespace Trunkd
             body.angularVelocity = corrected.Spin;
         }
 
-        /// <summary>Übernimmt die Rempler-Zeit vom Gastgeber, wenn sie spürbar abweicht.</summary>
-        public void MatchStun(float seconds)
-        {
-            if (Mathf.Abs(stunLeft - Mathf.Max(0f, seconds)) > 0.05f) stunLeft = Mathf.Max(0f, seconds);
-        }
+        /// <summary>Übernimmt die Rempler-Zeit vom Gastgeber.</summary>
+        public void MatchStun(float seconds) => stunLeft = seconds;
 
         public void FillNitro() => Nitro = 1f;
 

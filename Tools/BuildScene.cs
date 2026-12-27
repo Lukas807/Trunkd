@@ -1871,7 +1871,11 @@ public static class BuildScene
         map.fallText = "ist im Loch versenkt";
         map.alarm = "DIE LÖCHER ZIEHEN!";
         Transform table = Solid(Part(pack, "Arena", ground: true));
-        Solid(Part(pack, "Kreide"));
+        // Federt, sonst könnte man sich zwischen Kreide und Kissen verkeilen.
+        Transform chalk = Part(pack, "Kreide");
+        Bounds shape = chalk.GetComponentInChildren<MeshFilter>().sharedMesh.bounds;
+        Box(chalk.gameObject, null, shape.center * pack.scale, shape.size * pack.scale);
+        Bouncy(chalk, 8f, Sfx.Boing, 0.12f);
         Part(pack, "Queue");
 
         const float x = 13.45f, z = 9.35f, corner = 11.4f, side = 6.4f, center = 2.35f, outX = 15.4f, outZ = 11.1f;
@@ -1953,14 +1957,15 @@ public static class BuildScene
         }
 
         // Linker und rechter Rand, der hintere Bogen, und eine Lücke zwischen den Fingern.
+        // Unten läuft der Zaun hinter den Schleudern entlang, damit sich niemand in den Ecken versteckt.
         const float gap = 5.05f, front = -9.75f, left = -12.65f, right = 11.55f, shoulder = 4.9f;
-        var fence = new List<Vector3> { pack.At(-gap, front), pack.At(left, front), pack.At(left, shoulder) };
+        var fence = new List<Vector3> { pack.At(-gap, front), pack.At(-5.4f, -9.1f), pack.At(-6.3f, -7.4f), pack.At(-10.5f, -1.9f), pack.At(left, -1.9f), pack.At(left, shoulder) };
         for (int i = 1; i < 12; i++)
         {
             float angle = Mathf.PI * (1f - i / 12f);
             fence.Add(pack.At(11.6f * Mathf.Cos(angle), shoulder + 4.1f * Mathf.Sin(angle)));
         }
-        fence.AddRange(new[] { pack.At(right, shoulder), pack.At(right, front), pack.At(gap, front) });
+        fence.AddRange(new[] { pack.At(right, shoulder), pack.At(right, -1.9f), pack.At(10.5f, -1.9f), pack.At(6.3f, -7.4f), pack.At(5.4f, -9.1f), pack.At(gap, front) });
         Refence(map, fence.ToArray(),
             new[] { pack.At(gap, front), pack.At(gap, front - 6f) }, new[] { pack.At(-gap, front - 6f), pack.At(-gap, front) });
 
@@ -1970,7 +1975,9 @@ public static class BuildScene
         {
             float s = side == "L" ? 1f : -1f;
             Transform sling = Part(pack, "Schleuder_" + side);
-            var corners = new[] { new Vector2(-2.7f, 3f), new Vector2(-2f, 3f), new Vector2(2.3f, -2.6f), new Vector2(1.6f, -3.3f), new Vector2(0.6f, -3.3f), new Vector2(-2.7f, -1.9f) };
+            // Außen bis an den Rand, im Modell ist dort links eine Gasse frei.
+            float outer = side == "L" ? -4.4f : -3.3f;
+            var corners = new[] { new Vector2(outer, 3f), new Vector2(-2f, 3f), new Vector2(2.3f, -2.6f), new Vector2(1.6f, -3.3f), new Vector2(0.6f, -3.3f), new Vector2(outer, -1.9f) };
             var hull = new List<Vector3>();
             foreach (Vector2 corner in corners) hull.Add(new Vector3(corner.x * s, 0f, corner.y) * pack.scale);
             if (s < 0f) hull.Reverse();
@@ -2184,7 +2191,8 @@ public static class BuildScene
         foreach (WindupKey key in map.keys) if (Near(key, 4f)) return false;
         foreach (FoamPuff puff in map.foam) if (Near(puff, 4f)) return false;
         foreach (GroundPatch patch in map.patches) if (patch.Contains(place)) return false;
-        if (Near(map.drain, 7.5f)) return false;
+        // Nicht im Sog des Abflusses, sonst rutscht das Auto schon beim Countdown weg.
+        if (map.drain != null && map.drain.FlowAt(place) != Vector3.zero) return false;
         return map.machine switch
         {
             TrainLine line => line.DistanceToTrack(place) > 4f,
@@ -2201,6 +2209,14 @@ public static class BuildScene
         return p.z > -5f && Mathf.Abs(p.x) < 10.3f && (p.z < 4.9f || overArc < 0.75f);
     }
 
+    /// Auch niedrige Hindernisse zählen, sanfte Hügel nicht.
+    static bool IsBlockedLow(Vector3 place, Vector3 ahead)
+    {
+        foreach (RaycastHit hit in Physics.SphereCastAll(place + Vector3.up * 0.8f, 0.7f, ahead, 4f, ~0, QueryTriggerInteraction.Ignore))
+            if (hit.normal.y < 0.7f) return true;
+        return false;
+    }
+
     /// Am liebsten zur Mitte, sonst dahin, wo nach vorn genug Platz ist.
     static bool FindHeading(Vector3 place, out float heading)
     {
@@ -2210,6 +2226,9 @@ public static class BuildScene
             heading = inward + turn;
             Vector3 ahead = Quaternion.Euler(0f, heading, 0f) * Vector3.forward;
             bool blocked = Physics.SphereCast(place + Vector3.up * 1.7f, 1.3f, ahead, out _, 6f, ~0, QueryTriggerInteraction.Ignore);
+            // Beim Auslosen dreht sich das Auto noch etwas, siehe ArenaMap.DrawStarts.
+            for (float jitter = -ArenaMap.StartTurn; jitter <= ArenaMap.StartTurn; jitter += ArenaMap.StartTurn / 2f)
+                blocked |= IsBlockedLow(place, Quaternion.Euler(0f, jitter, 0f) * ahead);
             bool solid = Physics.Raycast(place + ahead * 6f + Vector3.up * 3f, Vector3.down, out RaycastHit hit, 4f, 1 << GroundLayer) && Mathf.Abs(hit.point.y) < 0.3f;
             if (!blocked && solid) return true;
         }

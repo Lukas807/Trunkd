@@ -216,7 +216,7 @@ namespace Trunkd
         void DriveAsGuest()
         {
             for (int i = 0; i < cars.Length; i++)
-                if (match.Alive.Contains(i)) predictions[i].Record(step, cars[i].Motion);
+                if (match.Alive.Contains(i)) predictions[i].Record(step, cars[i].Motion, cars[i].StunLeft);
             for (int i = 0; i < ballPredictions.Length; i++) ballPredictions[i].Record(step, Balls[i].Motion);
             if (hasNewTruth && match.Phase is RoundPhase.Countdown or RoundPhase.Playing) MatchTruth();
             hasNewTruth = false;
@@ -236,7 +236,7 @@ namespace Trunkd
                 if (!match.Alive.Contains(i) || !truthPlayers.Contains(i)) continue;
                 if (!predictions[i].TryCorrect(truthStep, truth[i].Motion, out Motion correction)) continue;
                 cars[i].Nudge(correction);
-                cars[i].MatchStun(truth[i].StunLeft - age);
+                if (predictions[i].TryCorrectStun(truthStep, truth[i].StunLeft, Time.fixedDeltaTime, out float stun)) cars[i].MatchStun(stun);
                 shields[i].Match(truth[i].ShieldLeft - age);
                 cars[i].MatchNitro(truth[i].Nitro);
             }

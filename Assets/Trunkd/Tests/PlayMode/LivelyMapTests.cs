@@ -66,6 +66,8 @@ namespace Trunkd.Tests
             yield return SceneManager.LoadSceneAsync("Game");
             foreach (ArenaMap map in Resources.FindObjectsOfTypeAll<ArenaMap>())
             {
+                foreach (StartPlace place in map.startPlaces)
+                    Assert.AreEqual(Vector3.zero, map.drain == null ? Vector3.zero : map.drain.FlowAt(place.position), $"{map.title}: Am Startplatz {place.position} zieht der Abfluss.");
                 var seen = new HashSet<Vector3>();
                 float closest = float.PositiveInfinity;
                 for (int luck = 0; luck < 300; luck++)
@@ -307,6 +309,23 @@ namespace Trunkd.Tests
             Assert.Greater(most, 60f, "Schranke auf");
         }
 
+        [UnityTest]
+        public IEnumerator Pinball_NobodyHidesBehindTheSlings([Values(-19f, -16f, 17f, 19f)] float x)
+        {
+            yield return Load(Pinball);
+            Place(two, new Vector3(0f, 0f, 0f));
+            Place(one, new Vector3(x, 0f, 5f), 180f, 14f);
+            one.SetInput(1f, 0f, true);
+            float lowest = 0f;
+            for (int i = 0; i < 250; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                Vector3 place = one.transform.position;
+                if (Mathf.Abs(place.x - 0.85f) > 15f) lowest = Mathf.Min(lowest, place.z);
+            }
+            Assert.Greater(lowest, -4f, Describe(one));
+        }
+
         /// <summary>Mit Vollgas gegen den Rand und dann rückwärts: Man muss überall wieder wegkommen.</summary>
         [UnityTest]
         public IEnumerator Edge_LetsYouReverseAway([Values(Pool, Pizza)] int map)
@@ -314,6 +333,7 @@ namespace Trunkd.Tests
             yield return Load(map);
             match.enabled = false;
             two.gameObject.SetActive(false);
+            foreach (Bumper bumper in Map.bumpers) bumper.gameObject.SetActive(false); // Die schubsen selbst.
             Time.timeScale = 10f;
             float worst = float.PositiveInfinity;
             string where = "";
@@ -350,6 +370,8 @@ namespace Trunkd.Tests
         public IEnumerator WildDriving_NeverGetsStuck([Values(Pool, Platter, Pinball, Pizza, Railway)] int map)
         {
             yield return Load(map, 4);
+            // Der Flipper ist unten eckig, der Umriss aber rund.
+            float beyond = map == Pinball ? 4.5f : 1f;
             var random = new System.Random(5);
             var still = new float[4];
             var outside = new float[4];
@@ -378,9 +400,11 @@ namespace Trunkd.Tests
                     if (random.NextDouble() < 0.025)
                         inputs[i] = (random.NextDouble() < 0.7 ? 1f : -1f, (float)random.NextDouble() * 2f - 1f, random.NextDouble() < 0.3);
                     if (inputs[i].throttle == 0f) inputs[i].throttle = 1f;
+                    // Wer eine Sekunde steht, versucht es andersherum. Hilft das nicht, steckt er wirklich fest.
+                    if (still[i] >= 1f && still[i] % 1f < Time.fixedDeltaTime) inputs[i] = (-inputs[i].throttle, inputs[i].steer, false);
                     car.SetInput(inputs[i].throttle, inputs[i].steer, inputs[i].boost);
                     bool isStill = Flat(car.Body.linearVelocity - car.Ground.Flow) < 0.4f;
-                    bool isOutside = Map.DistanceToEdge(car.transform.position) > 1f;
+                    bool isOutside = Map.DistanceToEdge(car.transform.position) > beyond;
                     still[i] = isStill ? still[i] + Time.fixedDeltaTime : 0f;
                     outside[i] = isOutside ? outside[i] + Time.fixedDeltaTime : 0f;
                     if (still[i] > longestStill) (longestStill, stillAt) = (still[i], car.transform.position);

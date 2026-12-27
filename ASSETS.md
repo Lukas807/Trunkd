@@ -7,7 +7,7 @@
 | Fell, Teppichflor und Rasen: Shader `Assets/Trunkd/Shaders/Fluff.shader` | im Projekt geschrieben | selbst erstellt |
 | Modelle der Spielfelder in `Kitchen`, `Bath`, `Sandbox`, `Desk` und `Boost` (Küchentisch, Badewanne, Sandkasten, Nachtschicht, Schlüssel, Nitroflamme) | mit Blender per Skript gebaut (`Tools/make_maps.py`) | selbst erstellt |
 | Modelle und Texturen in `Assets/Trunkd/MapPack` (Billardtisch, Plattenspieler, Flipper, Pizza, Modelleisenbahn) | vom Projektinhaber als Kartenpaket geliefert, mit KI erstellt. Für das Spiel nur vergrößert, die Schienen abgeflacht (`Modelleisenbahn_Flach`) und die Schranken in Arm und Pfosten geteilt (`Schranke_*`) | Projektinhaber |
-| Pfützen und Kollisionsformen (`Puddle_*`, `Cylinder_*`, `Table_Hull`, `Panel_*`) in `Assets/Trunkd/Models` | im Projekt berechnet (`Tools/BuildScene.cs`) | selbst erstellt |
+| Pfützen und Kollisionsformen (`Puddle_*`, `Cylinder_*`, `Slice_*`, `Crust_*`, `Sling_*`, `*_Hull`, `Panel_*`) in `Assets/Trunkd/Models` | im Projekt berechnet (`Tools/BuildScene.cs`) | selbst erstellt |
 | Programmsymbol und Porträts in `Assets/Trunkd/Icon` | im Spiel aus den eigenen Modellen fotografiert (`Tools/Portraits.cs`), Zielscheibe gerechnet (`Tools/make_textures.py`) | selbst erstellt |
 | Texturen in `Assets/Trunkd/Textures` (Dielen, Maserung, Flausch, Fliesen, Schneidematte, Sand) | rechnerisch erzeugt (`Tools/make_textures.py`) | selbst erstellt |
 | Spiegelung `Assets/Trunkd/Materials/RoomReflection.cubemap` | im Projekt berechnet (`Tools/BuildScene.cs`) | selbst erstellt |

@@ -34,6 +34,8 @@ Versionen: Unity 6000.7.0f1, `com.unity.netcode.gameobjects` 3.3.1, `com.unity.s
 
 ## Geprüft mit verbundenen Instanzen über Relay
 
+Neue Karten (Protokoll 6), drei Fenster auf einem PC, alle fünf Karten je eine Runde: Startplätze, Losnummern, Stürze und gefallene Kugeln stimmten überall überein. Bei gleicher Rundenuhr standen Zug, Teller, Tonarm und Finger im Mittel 0 bis 2 cm auseinander, Billardkugeln unter 1 cm, das eigene Auto auf dem Flipper 22 bis 32 cm. Vorher waren es dort über 1,2 m, weil ein alter Stand des Gastgebers die Benommenheit nach einem Abpraller aufhob (`CarPrediction.TryCorrectStun`).
+
 Vier Spieler (Protokoll 5), fünf Fenster auf einem PC: Warteraum mit vier Leuten, ein Fünfter wird abgewiesen, ein Gast geht mitten in der Runde, der Fünfte rückt nach und fährt ab der nächsten Runde mit, Matchende, Revanche durch einen Gast, Gastgeber verlässt das Spiel. Spielstand, Ausgeschiedene und Runden stimmten auf allen Bildschirmen überein, jede Änderung kam nach höchstens 0,1 s an. Nicht geprüft: vier verschiedene Internetanschlüsse und eine schlechte Leitung zu viert.
 
 Zu zweit:

@@ -79,6 +79,9 @@ namespace Trunkd
         [Tooltip("An: Diese Teile werden dabei auch kleiner, damit zwischen ihnen Platz zum Fahren bleibt.")]
         public bool shrinksObstacles;
 
+        /// <summary>So viele Grad darf ein Auto am Start zufällig nach links oder rechts gedreht sein.</summary>
+        public const float StartTurn = 20f;
+
         Vector3[] fullPositions;
 
         /// <summary>Aktuelle Größe, 1 = volle Arena.</summary>
@@ -105,7 +108,6 @@ namespace Trunkd
         /// <summary>Lost Startplätze mit gutem Abstand zueinander aus. Dieselbe Losnummer ergibt überall dieselben Plätze.</summary>
         public List<StartPlace> DrawStarts(int count, int luck)
         {
-            const float turnedBy = 20f;
             var random = new System.Random(luck);
             var order = new List<StartPlace>(startPlaces);
             for (int i = order.Count - 1; i > 0; i--)
@@ -128,7 +130,7 @@ namespace Trunkd
             for (int i = 0; i < count; i++)
             {
                 StartPlace place = drawn[i];
-                place.heading += turnedBy * ((float)random.NextDouble() * 2f - 1f);
+                place.heading += StartTurn * ((float)random.NextDouble() * 2f - 1f);
                 drawn[i] = place;
             }
             return drawn;

@@ -183,6 +183,20 @@ namespace Trunkd.Tests
         }
 
         [Test]
+        public void Prediction_KeepsABump_TheHostCannotKnowYet()
+        {
+            var prediction = new CarPrediction();
+            for (int step = 0; step <= 20; step++) prediction.Record(step, At(0f), step < 15 ? 0f : 0.28f - (step - 15) * 0.01f);
+            Assert.IsFalse(prediction.TryCorrectStun(10, 0f, 0.01f, out _), "Der Gastgeber war vor dem Abprall, das ist kein Widerspruch.");
+            Assert.IsFalse(prediction.TryCorrectStun(17, 0.26f, 0.01f, out _));
+            Assert.IsTrue(prediction.TryCorrectStun(18, 0f, 0.01f, out float now), "Beim Gastgeber gab es keinen Abprall.");
+            Assert.AreEqual(0f, now);
+            Assert.IsTrue(prediction.TryCorrectStun(19, 0.2f, 0.01f, out now));
+            Assert.AreEqual(0.19f, now, 0.001f);
+            Assert.IsFalse(prediction.TryCorrectStun(20, 0.19f, 0.01f, out _), "Einmal ausgeglichen reicht.");
+        }
+
+        [Test]
         public void BallState_KeepsPlaceAndSpeed_ToTheCentimetre()
         {
             var state = new BallState(true, new Vector3(-21.337f, 1.361f, 14.002f), new Vector3(12.5f, -0.25f, -19.99f));
