@@ -61,6 +61,27 @@ namespace Trunkd.Tests
         string Row(int i) => menu.Root.Query<Label>(className: "menu__row").ToList()[i].text;
 
         [UnityTest]
+        public IEnumerator PlayerPage_NothingCoversTheRows()
+        {
+            yield return Load();
+            // Wie auf einem Bildschirm im Format 16:9, egal wie groß das Testfenster ist.
+            menu.Root.style.width = 1920;
+            menu.Root.style.height = 1080;
+            yield return Tap(Key.Enter);
+            for (int row = 0; row < 4; row++)
+            {
+                yield return new WaitForSecondsRealtime(0.25f);
+                Rect help = menu.Root.Q("help").worldBound;
+                var rows = menu.Root.Query<Label>(className: "menu__row").Where(label => !label.ClassListContains("hidden")).ToList();
+                Assert.AreEqual(4, rows.Count);
+                Debug.Log($"[Messung] Spielerzahl, Zeile {row}: {help.yMin - rows[3].worldBound.yMax:F0} Punkte Luft über den Karten, Bild {menu.Root.worldBound.size}, Karten {help.size}");
+                Assert.Greater(help.yMin, rows[3].worldBound.yMax + 8f, "Die Karten liegen über \"Zurück\".");
+                Assert.Greater(menu.Root.Q("status").worldBound.yMin, menu.Root.Q("slogan").worldBound.yMax);
+                yield return Tap(Key.DownArrow);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator Game_WaitsInTheMenu_UntilSomeoneStarts([Values(false, true)] bool withGamepad)
         {
             yield return Load();

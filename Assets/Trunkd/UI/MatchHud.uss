@@ -271,9 +271,10 @@
 /* Auf der orangen Bühne braucht das Menü keinen Schleier */
 .menu--stage { background-color: rgba(0, 0, 0, 0); }
 .title { align-items: center; }
+.title .goal { font-size: 50px; margin-bottom: 4px; }
 .title__name {
-    font-size: 215px;
-    margin: -26px 0 -10px 0;
+    font-size: 168px;
+    margin: -24px 0 -10px 0;
     rotate: -3deg;
     color: var(--paper);
     -unity-text-outline-width: 16px;
@@ -298,7 +299,9 @@
     transition-timing-function: ease-out-back;
 }
 .menu__row--selected { background-color: var(--yellow); scale: 1.1 1.1; }
-.menu__status { font-size: 40px; margin-bottom: 18px; padding: 8px 28px; border-radius: 18px; background-color: var(--ink); -unity-text-align: middle-center; }
+/* Auf der Bühne steht unten noch eine Reihe Karten */
+.menu--stage .menu__row { margin: 4px 0; }
+.menu__status { font-size: 38px; margin-bottom: 10px; padding: 5px 28px; border-radius: 18px; background-color: var(--ink); -unity-text-align: middle-center; }
 .menu__code {
     font-size: 120px;
     letter-spacing: 18px;
